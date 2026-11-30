@@ -317,15 +317,18 @@
       addresses = true;
     };
   };
-  # HP LaserJet Pro M118dw on the LAN, driverless (IPP Everywhere). By address, not its .local name: the
-  # printer is wired and the laptop on Wi-Fi, and the router doesn't carry mDNS between the two, so the
-  # name never resolved (2026-11-23). If printing stops, check the printer's address hasn't moved (or
-  # reserve it on the router).
+  # HP LaserJet Pro M118dw on the LAN, driverless (IPP Everywhere). By its advertised service name
+  # (DNS-SD), which CUPS resolves through avahi itself, so the printer's address may move freely.
+  # 2026-11-23 it was by address (.21), because mDNS didn't cross from the wired printer to Wi-Fi.
+  # 2026-11-29 the address moved (.21 -> .15, while it was unplugged) and .21 went to another device,
+  # and mDNS did cross, once a mesh unit causing a loop was unplugged. The Deco can't take a DHCP
+  # reservation (no admin login). If printing stops: `avahi-browse -rt _ipp._tcp` shows whether the
+  # name is seen; if not, give the printer a fixed address on its own web page and use ipp://ADDR/ipp/print.
   hardware.printers = {
     ensurePrinters = [{
       name = "HP_M118dw";
       location = "Home";
-      deviceUri = "ipp://192.168.88.21/ipp/print";
+      deviceUri = "dnssd://HP%20LaserJet%20Pro%20M118dw%20(52C2C4)._ipp._tcp.local/";
       model = "everywhere";
       ppdOptions = {
         PageSize = "A4";
