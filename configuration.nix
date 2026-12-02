@@ -143,7 +143,11 @@
     enable32Bit = true;
     # Intel's compute runtime (OpenCL and Level Zero for the GPU): lets
     # OpenVINO run on the Arc B390, for comparing GPU with NPU and CPU.
-    extraPackages = [ pkgs.intel-compute-runtime ];
+    # intel-media-driver: the VA-API driver (iHD). Hardware H.264 encode for
+    # Miracast (GNOME Network Displays picks vah264enc over CPU x264enc) and
+    # hardware video decode for browsers and players. vainfo showed no driver
+    # before (2026-12-01); with it, H.264 High encode on the B390.
+    extraPackages = [ pkgs.intel-compute-runtime pkgs.intel-media-driver ];
   };
 
   hardware.enableRedistributableFirmware = true;
