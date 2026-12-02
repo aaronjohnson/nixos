@@ -23,9 +23,20 @@
 # restart is never needed: NM hands wpa_supplicant its interfaces over D-Bus.
 # 99-wifi-direct.rules sorts after 99-local.rules and replaces RUN with a no-op for p2p-*
 # interfaces only, so the main Wi-Fi card still gets the module's behaviour.
+#
+# Third gap: with the group up (laptop as group owner, 10.42.0.1 on p2p-wlp0s20-0),
+# the firewall dropped the TV's DHCP broadcasts (refused broadcasts aren't logged), so
+# NetworkManager's dnsmasq never answered, the TV had no address, and it never reached
+# GNOME Network Displays' RTSP listener on TCP 7236. Opened on Wi-Fi Direct group
+# interfaces only ("p2p-+" is iptables' wildcard): DHCP 67, DNS 53, Miracast RTSP 7236.
 { pkgs, ... }:
 
 {
+  networking.firewall.interfaces."p2p-+" = {
+    allowedUDPPorts = [ 67 53 ];
+    allowedTCPPorts = [ 53 7236 ];
+  };
+
   # RUN= (assign, not +=) replaces the queued restart; udev rejects an empty value, so a no-op.
   services.udev.packages = [
     (pkgs.writeTextDir "lib/udev/rules.d/99-wifi-direct.rules" ''
