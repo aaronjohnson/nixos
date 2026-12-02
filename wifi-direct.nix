@@ -32,6 +32,9 @@
 { pkgs, ... }:
 
 {
+  # The Miracast sender itself: pick the TV, then the screen in Hyprland's share picker.
+  environment.systemPackages = [ pkgs.gnome-network-displays ];
+
   networking.firewall.interfaces."p2p-+" = {
     allowedUDPPorts = [ 67 53 ];
     allowedTCPPorts = [ 53 7236 ];
