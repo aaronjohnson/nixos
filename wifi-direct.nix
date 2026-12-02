@@ -13,9 +13,27 @@
 # NetworkManager. Found 2026-12-01 with the Samsung Q60; evidence and the scripts
 # that traced it: ~/tizen/ops/miracast-findings.md.
 # Check: nmcli shows peers after a search, e.g. ~/tizen/ops/nm-p2p-radio-test.sh.
+#
+# Second gap, found the same night once peers showed up: connecting to the TV makes
+# wpa_supplicant create a P2P group interface (p2p-wlp0s20f3-0, DEVTYPE wlan). The
+# wpa_supplicant module's udev rule (99-local.rules) runs
+# `systemctl try-restart wpa_supplicant.service` whenever a wlan device is added or
+# removed, so the restart killed the connection in progress and dropped the Wi-Fi
+# with it (phone-fallback then tethered to the Pixel). With NetworkManager the
+# restart is never needed: NM hands wpa_supplicant its interfaces over D-Bus.
+# 99-wifi-direct.rules sorts after 99-local.rules and replaces RUN with a no-op for p2p-*
+# interfaces only, so the main Wi-Fi card still gets the module's behaviour.
 { pkgs, ... }:
 
 {
+  # RUN= (assign, not +=) replaces the queued restart; udev rejects an empty value, so a no-op.
+  services.udev.packages = [
+    (pkgs.writeTextDir "lib/udev/rules.d/99-wifi-direct.rules" ''
+      # Don't restart wpa_supplicant for its own Wi-Fi Direct group interfaces (see wifi-direct.nix).
+      ACTION=="add|remove", SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", KERNEL=="p2p-*", RUN="${pkgs.coreutils}/bin/true"
+    '')
+  ];
+
   services.dbus.packages = [
     (pkgs.writeTextDir "share/dbus-1/system.d/wpa_supplicant-signals-to-networkmanager.conf" ''
       <!DOCTYPE busconfig PUBLIC
