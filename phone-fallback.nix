@@ -127,6 +127,22 @@ in
     timerConfig = { OnBootSec = "1min"; OnUnitActiveSec = "30s"; };
   };
 
+  # `uplink` modes (hold, phone, quiet pause the fallback; auto resumes it) and
+  # the bar's mode menu start and stop the timer without a password prompt.
+  # Narrow on purpose: one user, an active local session, one unit, start/stop
+  # only. Every other unit still asks. Added 2026-12-01, after a pause left by a
+  # script went unnoticed because resuming it needed a prompt nobody answered.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function (action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          action.lookup("unit") == "phone-fallback.timer" &&
+          (action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+          subject.user == "amj" && subject.local && subject.active) {
+        return polkit.Result.YES;
+      }
+    });
+  '';
+
   networking.networkmanager.dispatcherScripts = [{
     type = "basic";
     source = pkgs.writeShellScript "phone-fallback-hook" ''

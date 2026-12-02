@@ -52,7 +52,8 @@ Wi-Fi, and whether the Bluetooth tether is up.
   Left alone on purpose:
     LOGIN PAGE (portal)   cafe sign-in; the page must load over that Wi-Fi.
     WIFI OFF (radio off)  offline by choice; no fallback.
-    PAUSED                `uplink pause`; nothing automatic until resume/boot.
+    HELD                  `uplink hold` (or phone/quiet); nothing automatic until
+                          `uplink auto` or boot.
 ```
 
 Numbers are phone-fallback's steps, tried in order each run (every 30 s, and
@@ -63,6 +64,24 @@ else has full internet, **3** fall back to the tether.
 What you see: the top bar's Wi-Fi % turns orange with "no internet" or
 "login page"; a yellow **phone bt** chip while on the tether; an orange
 **phone away** while it waits to retry. `uplink` prints the same in a terminal.
+
+## Modes
+
+Right-click the Wi-Fi widget on the bar for the menu, or run `uplink <mode>`.
+`uplink mode` prints the current one. Anything but auto shows a chip.
+
+| mode | what it does | when | chip |
+|---|---|---|---|
+| auto | the fallback runs; Wi-Fi radio on | normal | none |
+| hold | fallback paused; stay on this link | router work, a portal you're fighting | orange **hold** |
+| phone | held, on the Bluetooth tether | Wi-Fi flaky; don't wait for the check | yellow **phone bt · held** |
+| hotspot | join the phone's Wi-Fi hotspot (stays auto) | need real bandwidth away from home | none |
+| quiet | held, tether down, Wi-Fi radio off | offline on purpose, saving battery | orange **quiet** |
+
+Switching needs no password: a narrow polkit rule (phone-fallback.nix) lets
+the user, in an active local session, start and stop only
+`phone-fallback.timer`. Added 2026-12-01, after a script's pause went
+unnoticed: the bar hid the "off" state, and resuming needed a prompt.
 
 ## Escape ladder: stuck? Go down until it works
 
@@ -75,9 +94,9 @@ What you see: the top bar's Wi-Fi % turns orange with "no internet" or
    This replaces moving the `.nmconnection` file out of
    `/etc/NetworkManager/system-connections` (still works, needs sudo).
 5. **Automation misbehaving** (flapping, tether you don't want):
-   `uplink pause`; `uplink resume` or a reboot brings it back.
+   `uplink hold` (the bar shows **hold**); `uplink auto` or a reboot brings it back.
 6. **Big hammer:** `uplink reset` (tether down, Wi-Fi radio off and on).
-7. **Last resort:** reboot. Every fix above survives it except pause.
+7. **Last resort:** reboot. Every fix above survives it except a held mode.
 
 Logs: `journalctl -u phone-fallback` (what the automation did and why),
 `journalctl -u NetworkManager -u bluetooth` (the gory detail).
