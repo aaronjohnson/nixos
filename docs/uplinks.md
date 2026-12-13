@@ -68,7 +68,7 @@ What you see: the top bar's Wi-Fi % turns orange with "no internet" or
 
 ## Modes
 
-Right-click the Wi-Fi widget on the bar for the menu, or run `uplink <mode>`.
+Click the Wi-Fi widget on the bar for the menu (it also has the MLO/6G switch), or run `uplink <mode>`.
 `uplink mode` prints the current one. Anything but auto shows a chip.
 
 | mode | what it does | when | chip |
