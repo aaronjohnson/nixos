@@ -58,7 +58,8 @@ Wi-Fi, and whether the Bluetooth tether is up.
 
 Numbers are phone-fallback's steps, tried in order each run (every 30 s, and
 at once when the internet check changes): **1** upgrade off a dead Wi-Fi to a
-higher-priority one in range, **2** hand back from the tether once anything
+higher-priority one in range (a Wi-Fi still joining is never called dead),
+**2** hand back from the tether once anything
 else has full internet, **3** fall back to the tether.
 
 What you see: the top bar's Wi-Fi % turns orange with "no internet" or

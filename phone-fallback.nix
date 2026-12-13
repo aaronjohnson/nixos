@@ -6,7 +6,8 @@
 #     higher autoconnect priority is in range (the phone hotspot at 50) ->
 #     switch to it. NetworkManager never leaves a joined network for a
 #     better one by itself; this is the step that lets "turn the hotspot on"
-#     rescue the laptop. 5 min backoff per attempt.
+#     rescue the laptop. 5 min backoff per attempt. A Wi-Fi still joining
+#     is not judged; only a fully connected one can be dead.
 #  2. Hand back: on the phone's Bluetooth tether and any other device has
 #     full internet -> drop the tether.
 #  3. Fall back: no internet (none/limited) -> bring up the tether (slow, a
@@ -42,7 +43,10 @@ let
       # 1. Upgrade off a dead Wi-Fi to a better saved one in range.
       if [[ -n $wifi && $(nmcli radio wifi) == enabled ]] && ! recent last-upgrade; then
         here=$(nmcli -g GENERAL.CONNECTION dev show "$wifi")
+        # Only judge a Wi-Fi once it is fully up: mid-join (associating, DHCP)
+        # it reads "none" and was yanked before it could finish (2026-12-13).
         case "$(conn_of "$wifi")" in *"(none)"*|*"(limited)"*) dead=1 ;; *) dead=0 ;; esac
+        [[ $(nmcli -g GENERAL.STATE dev show "$wifi") == "100 "* ]] || dead=0
         if [[ -n $here && $dead == 1 ]]; then
           herep=$(nmcli -g connection.autoconnect-priority con show "$here")
           seen=$(nmcli -g SSID dev wifi list --rescan no | sed 's/\\:/:/g')
