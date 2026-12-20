@@ -234,6 +234,11 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
 - 2026-12-20 13:10: step 2 written and built (Lanzaboote v1.2.0). Firmware shows
   SetupMode 0, SecureBoot 0, factory PK, KEK, db and dbx, and the *Default copies.
   Correction: Framework firmware must not use "Erase all Secure Boot Settings".
+- 2026-12-20 13:16: 2a passed. Booted generation 101 through Lanzaboote's stub.
+  Boot loader and all 10 generations carry one signature, our "Database Key".
+  `sbctl status`: Setup Mode disabled, Secure Boot disabled. Enrolment files ready.
+  Ten orphaned old-style entries removed with ops/clean-stale-boot-entries.sh.
+  `sbctl status` and `bootctl status` need no root. `sbctl verify` does.
 
 ## Open items
 
