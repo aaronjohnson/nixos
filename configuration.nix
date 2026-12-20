@@ -33,6 +33,7 @@
       ./misra.nix           # cross-checks power and network sensors
       ./privacy.nix         # mic/camera switch state for the bar
       ./games.nix           # Steam, gamemode, gamescope, Godot, Aseprite
+      ./eac.nix             # Fortnite's anti-cheat boot, step by step (docs/fortnite-eac.md)
       ./wifi-direct.nix     # wpa_supplicant P2P signals reach NM (Miracast to the TV)
       # ./consoles.nix      # btop on VT11, nvtop on VT10: off for now (Hyprland lost the
       #                     # display on returning from them, 2026-10-10)
