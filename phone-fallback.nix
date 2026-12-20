@@ -10,12 +10,15 @@
 #     is not judged; only a fully connected one can be dead.
 #  2. Hand back: on the phone's Bluetooth tether and any other device has
 #     full internet -> drop the tether.
-#  3. Fall back: no internet (none/limited) -> bring up the tether (slow, a
-#     few Mbps, cheap on both batteries). 5 min backoff if the phone is away.
+#  3. Fall back: no internet (none/limited), or a Wi-Fi login page not yet
+#     signed in (portal) -> bring up the tether (slow, a few Mbps, cheap on
+#     both batteries). 5 min backoff if the phone is away.
 #
-# Never acts on a captive portal (the cafe login page must go out over that
-# Wi-Fi) or with the Wi-Fi radio switched off. States, diagram and the
-# escape ladder: docs/uplinks.md; the manual levers: `uplink` (dotfiles).
+# A login page is never left for another Wi-Fi (step 1 skips it), and the
+# tether covers it until we sign in: `captive-browser` (captive-portal.nix)
+# reaches the page over the Wi-Fi whatever the default route. Does nothing
+# with the Wi-Fi radio switched off. States, diagram and the escape ladder:
+# docs/uplinks.md; the manual levers: `uplink` (dotfiles).
 #
 # Added 2026-11-11 after a guest Wi-Fi with no internet outranked the
 # hotspot and left the laptop stranded: NetworkManager had no connectivity
@@ -91,12 +94,14 @@ let
         exit 0
       fi
 
-      # 3. Fall back, only on none/limited.
-      case "$(nmcli networking connectivity)" in none|limited) ;; *) exit 0 ;; esac
+      # 3. Fall back on none/limited, and on a login page not yet signed in
+      #    (portal; tether before captive-browser, added 2026-12-20 on a flight).
+      net=$(nmcli networking connectivity)
+      case "$net" in none|limited|portal) ;; *) exit 0 ;; esac
       [[ $(nmcli radio wifi) == enabled ]] || exit 0   # Wi-Fi off on purpose
       recent last-fail && exit 0
 
-      echo "no internet: bringing up $bt"
+      echo "internet: $net; bringing up $bt"
       if ! nmcli -w 30 con up "$bt"; then
         echo "$bt failed (phone away, or Bluetooth tethering off); retry in ''${backoff}s"
         touch "$run/last-fail"

@@ -1,7 +1,8 @@
 # Uplinks: how hadron stays online, and how to get unstuck
 
 Everything here works offline. Read it in a terminal: `less ~/nixos/docs/uplinks.md`.
-The automatic part is `phone-fallback.nix`; the manual levers are `uplink`
+The automatic part is `phone-fallback.nix` (and `captive-portal.nix` for login
+pages); the manual levers are `uplink`
 (in dotfiles, `uplink help`). Network names live in `~/.config/uplinks.env`,
 never in this repo (it is public).
 
@@ -49,8 +50,12 @@ Wi-Fi, and whether the Bluetooth tether is up.
                           then ONLINE     └──────────────┘
                           or DEAD again
 
+  LOGIN PAGE (portal)     plane, hotel, cafe sign-in. Never left for another
+                          Wi-Fi; step 3 brings up the tether meanwhile, and
+                          `uplink portal` (bar menu: sign in) loads the page over
+                          the Wi-Fi anyway. Signed in -> ONLINE -> step 2.
+
   Left alone on purpose:
-    LOGIN PAGE (portal)   cafe sign-in; the page must load over that Wi-Fi.
     WIFI OFF (radio off)  offline by choice; no fallback.
     HELD                  `uplink hold` (or phone/quiet); nothing automatic until
                           `uplink auto` or boot.
@@ -60,7 +65,8 @@ Numbers are phone-fallback's steps, tried in order each run (every 30 s, and
 at once when the internet check changes): **1** upgrade off a dead Wi-Fi to a
 higher-priority one in range (a Wi-Fi still joining is never called dead),
 **2** hand back from the tether once anything
-else has full internet, **3** fall back to the tether.
+else has full internet, **3** fall back to the tether (on no internet, or on a
+login page not yet signed in).
 
 What you see: the top bar's Wi-Fi % turns orange with "no internet" or
 "login page"; a yellow **phone bt** chip while on the tether; an orange
@@ -87,6 +93,9 @@ unnoticed: the bar hid the "off" state, and resuming needed a prompt.
 ## Escape ladder: stuck? Go down until it works
 
 1. **Look.** `uplink`: what you're on, whether it has internet, what's in range.
+   **Login page?** `uplink portal` (or the bar menu's **sign in**): a throwaway
+   Chrome window that goes out only over the Wi-Fi. Accept, close it; the
+   tether drops by itself within 30 s.
 2. **Turn on the phone hotspot.** Within 30 s step 1 moves to it. Or force it:
    `uplink hotspot`.
 3. **Use the tether now:** `uplink phone` (ignores the 5 min backoff).
@@ -112,3 +121,21 @@ Logs: `journalctl -u phone-fallback` (what the automation did and why),
 - A saved Wi-Fi only counts as "in range" from NM's last scan, which can be a
   couple of minutes old.
 - Hotspot rename planned (to lowercase `network`): steps in `~/.config/uplinks.env`.
+
+## Scenarios met
+
+One line per new situation: what happened, what changed. Add to it when the
+network surprises us; the fixes above came from here.
+
+- **2026-11-11, guest Wi-Fi with no internet** outranked the hotspot and
+  stranded the laptop. -> NM connectivity check; phone-fallback steps 1-3.
+- **2026-12-13, Wi-Fi yanked mid-join**: read "none" while still on DHCP.
+  -> step 1 only judges a fully connected Wi-Fi.
+- **2026-12-20, airline Wi-Fi login page, on the tether.** The plane's open
+  Wi-Fi joined, but the browser went out over the tether, so the login page
+  never loaded until the tether was dropped by hand. -> `captive-portal.nix`
+  (captive-browser pinned to the Wi-Fi, on the installed Chrome),
+  `uplink portal` and the bar's **sign in**, and step 3 now covers login
+  pages with the tether. The plane's network is saved and auto-joins; the
+  tether still needs the phone to have a signal (none at altitude unless the
+  phone itself is on the plane's Wi-Fi).
