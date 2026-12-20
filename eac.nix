@@ -2,7 +2,7 @@
 #
 # The game only starts on a boot Epic can verify: Secure Boot, a signed kernel, the IOMMU
 # translating every device. This file grows one step at a time, as the runbook's steps pass.
-{ ... }:
+{ lib, pkgs, ... }:
 
 {
   # Step 1: IOMMU translation, tried on the normal kernel first.
@@ -21,4 +21,23 @@
     description = "Games";
     extraGroups = [ "video" "networkmanager" ];
   };
+
+  # Step 2: Secure Boot with Lanzaboote. Passed step 1 on 2026-12-20 (all groups DMA-FQ).
+  # Lanzaboote replaces systemd-boot's installer but keeps its menu, and reads
+  # configurationLimit and consoleMode from the systemd-boot settings in configuration.nix.
+  # Safe to land before the firmware visit: with Secure Boot off the signed files boot
+  # like any others, and keys are only enrolled while the firmware is in Setup Mode.
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";        # the keys, on the encrypted disk
+    autoGenerateKeys.enable = true;      # made on the first boot (or switch) with this
+    autoEnrollKeys = {
+      enable = true;                     # systemd-boot enrols them, once in Setup Mode
+      includeMicrosoftKeys = true;       # option ROMs and other distros' shims (the default)
+      # Framework: keep the keys the firmware came with, or its own updates won't install.
+      includeFirmwareBuiltinKeys = true;
+    };
+  };
+  environment.systemPackages = [ pkgs.sbctl pkgs.efibootmgr ];
 }

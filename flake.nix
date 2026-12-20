@@ -9,9 +9,13 @@
     jantar.inputs.nixpkgs.follows = "nixpkgs";
     misra.url = "github:aaronjohnson/misra/v0.8.0";
     misra.inputs.nixpkgs.follows = "nixpkgs";
+    # Secure Boot for NixOS: signs each generation with keys made on this machine.
+    # Step 2 of the anti-cheat boot (docs/fortnite-eac.md).
+    lanzaboote.url = "github:nix-community/lanzaboote/v1.2.0";
+    lanzaboote.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, claude-code-flake, jantar, misra, ... }@inputs: {
+  outputs = { self, nixpkgs, claude-code-flake, jantar, misra, lanzaboote, ... }@inputs: {
 
     nixosConfigurations = {
 
@@ -22,6 +26,7 @@
           ./configuration.nix
           jantar.nixosModules.default            # dashboard on VT12
           misra.nixosModules.default             # sensor cross-checks
+          lanzaboote.nixosModules.lanzaboote     # Secure Boot (settings in eac.nix)
 	];
       };
     };

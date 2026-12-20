@@ -16,7 +16,12 @@ Read this part first. Keep a copy on the phone.
 - **Nothing boots after turning Secure Boot on.** Hold F2 at power-on. Open
   "Administer Secure Boot". Turn "Enforce Secure Boot" off. Everything boots again.
 - **Keys are in a mess.** Same screen: "Restore Secure Boot to Factory Settings".
-  Then leave Secure Boot off.
+  Then leave Secure Boot off. Never pick "Erase all Secure Boot Settings".
+- **Lanzaboote itself fails.** Secure Boot off, then pick an older generation in the menu.
+  Lanzaboote re-installs the last 10 generations as its own signed files, so 100 and
+  older are still there. The old-style entries are not: Lanzaboote deletes their files.
+- **The menu itself does not appear.** Boot the NixOS installer USB, mount the disk,
+  and put systemd-boot back. Keep that USB at hand for step 2.
 - **Stuck in the game boot.** A plain reboot returns to normal NixOS. The game boot is one-shot.
 - The disk passphrase is not touched by any step.
 - Firmware menu wording is from other Framework models. Not yet checked on the 13 Pro.
@@ -77,56 +82,70 @@ Undo: remove the line and rebuild, or pick the previous generation.
 
 ## Step 2. Lanzaboote and Secure Boot
 
-The riskiest step. Do it with time to spare and the phone at hand.
+Step 1 passed on 2026-12-20. The change is in `eac.nix` and `flake.nix`, staged with
+a commit draft. It builds.
 
-Before starting:
+What it sets:
 
-```bash
-ops/hw-snapshot            # from misra, as before any firmware change
-sudo cryptsetup luksDump /dev/nvme0n1p2 | grep -A3 -i tokens   # want: no systemd-tpm2 token
-```
+- Lanzaboote in place of systemd-boot's installer. Same menu, same 10 generations,
+  same large text mode.
+- Keys made on this machine, in `/var/lib/sbctl` on the encrypted disk.
+- When enrolled, the firmware also keeps Microsoft's keys and its own built-in ones.
+  Framework firmware updates need the built-in ones.
 
-Flake inputs:
+### 2a. Land and reboot. No firmware visit yet
 
-```nix
-lanzaboote = {
-  url = "github:nix-community/lanzaboote/v1.2.0";
-  inputs.nixpkgs.follows = "nixpkgs";
-};
-```
+1. Land from suchi. The switch runs Lanzaboote for the first time.
+   It makes the keys and signs every generation on the boot partition.
+2. Check:
 
-Module (add `lanzaboote.nixosModules.lanzaboote` to the modules list):
+   ```bash
+   sudo sbctl status       # Installed: yes. Setup Mode: Disabled. Secure Boot: Disabled
+   sudo sbctl verify       # every file on the boot partition signed
+   ls /boot/loader/keys/auto   # PK.auth KEK.auth db.auth, ready for enrolment
+   ```
 
-```nix
-boot.loader.systemd-boot.enable = lib.mkForce false;
-boot.lanzaboote = {
-  enable = true;
-  pkiBundle = "/var/lib/sbctl";
-  autoGenerateKeys.enable = true;
-  autoEnrollKeys.enable = true;
-};
-environment.systemPackages = [ pkgs.sbctl pkgs.efibootmgr ];
-```
+3. Reboot once as normal. Secure Boot is still off, so this only proves the new
+   loader starts. The menu should look the same.
 
-Order:
+### 2b. The firmware visit
 
-1. Rebuild with `boot`. Do not reboot yet.
-2. Reboot into firmware (F2). "Administer Secure Boot". "Erase all Secure Boot
-   Settings". This is Setup Mode. Save and boot.
-3. First boot: Lanzaboote generates keys.
-4. Second boot: it enrols them, with Microsoft's keys kept.
-5. In firmware, confirm "Enforce Secure Boot" is on.
-
-Check:
+Before going in:
 
 ```bash
-bootctl status | grep -i "secure boot"     # want: enabled (user)
-sudo sbctl status
-sudo sbctl verify
+cd ~/src/misra && ops/hw-snapshot     # as before any firmware change
+sudo cryptsetup luksDump /dev/nvme0n1p2 | grep -i -A3 tokens   # want: no systemd-tpm2 token
 ```
 
-To carry over: the `consoleMode = "0"` setting moves under `boot.lanzaboote.settings`.
-Check the option name when building.
+Then reboot and hold F2. In "Administer Secure Boot":
+
+1. **Do not** pick "Erase all Secure Boot Settings". Lanzaboote's guide says it is
+   buggy on Framework firmware.
+2. Open "PK Options", then "Delete PK". Delete each entry inside and confirm.
+3. Do the same under "KEK Options", then "DB Options".
+4. Leave DBX alone.
+5. The firmware is now in Setup Mode. F10 to save and exit.
+
+### 2c. Enrolment
+
+1. The next boot goes through systemd-boot. It sees Setup Mode and the `.auth`
+   files, and enrols the keys on its own. The screen may show a short countdown.
+2. Back in NixOS, check:
+
+   ```bash
+   sudo sbctl status       # Setup Mode: Disabled. Vendor keys: microsoft builtin-...
+   ```
+
+3. Reboot, F2 again. "Administer Secure Boot". Turn "Enforce Secure Boot" on. F10.
+4. Back in NixOS:
+
+   ```bash
+   bootctl status | grep -i "secure boot"    # Secure Boot: enabled (user)
+   sudo sbctl verify
+   ls -l /sys/firmware/efi/efivars/dbx-*     # not tiny: about 20 KB today
+   ```
+
+If anything fails here, see "If something will not boot" at the top.
 
 ## Step 3. nixos-eac
 
@@ -208,6 +227,13 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
   Copy of this runbook put in Google Drive for the phone.
 - 2026-12-20 12:50: step 1 landed (9a4dc2c, generation 100). Waiting on a reboot,
   then `ops/iommu-check.sh` and the checklist.
+- 2026-12-20 12:57: rebooted into generation 100. `ops/iommu-check.sh` PASS: all 21
+  groups DMA-FQ. No DMAR faults in the kernel log. NPU (`/dev/accel/accel0`), wifi and
+  the panel up. Rest of the checklist still to do.
+
+- 2026-12-20 13:10: step 2 written and built (Lanzaboote v1.2.0). Firmware shows
+  SetupMode 0, SecureBoot 0, factory PK, KEK, db and dbx, and the *Default copies.
+  Correction: Framework firmware must not use "Erase all Secure Boot Settings".
 
 ## Open items
 
