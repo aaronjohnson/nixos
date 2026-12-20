@@ -60,8 +60,7 @@ The change is in `eac.nix`, with the games login `khiladi`. It is staged with a 
 Check after the reboot:
 
 ```bash
-cat /proc/cmdline
-cat /sys/kernel/iommu_groups/*/type | sort | uniq -c    # want DMA or DMA-FQ, no identity
+ops/iommu-check.sh      # want PASS. Lists any device still identity-mapped. Logs to ops/log/
 ```
 
 Then use the machine for a day. Record each of these as pass or fail:
@@ -207,6 +206,8 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
 - 2026-12-20: plan written. CachyOS kernel 7.3.9-1 fetched and module coverage checked.
 - 2026-12-20: `eac.nix` written (step 1 and the games login). Not imported, not staged.
   Copy of this runbook put in Google Drive for the phone.
+- 2026-12-20 12:50: step 1 landed (9a4dc2c, generation 100). Waiting on a reboot,
+  then `ops/iommu-check.sh` and the checklist.
 
 ## Open items
 
