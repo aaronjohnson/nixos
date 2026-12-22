@@ -23,6 +23,10 @@ Read this part first. Keep a copy on the phone.
 - **The menu itself does not appear.** Boot the NixOS installer USB, mount the disk,
   and put systemd-boot back. Keep that USB at hand for step 2.
 - **Stuck in the game boot.** A plain reboot returns to normal NixOS. The game boot is one-shot.
+- **Limine fails (step 5).** Hold F12 at power-on for the firmware's boot menu. Pick
+  "Linux Boot Manager". That is Lanzaboote's loader, with the generations it signed up to
+  2026-12-22. Boot one, set `boot.lanzaboote.enable = true` and
+  `boot.loader.limine.enable = false` in `eac.nix`, and rebuild.
 - The disk passphrase is not touched by any step.
 - Firmware menu wording is from other Framework models. Not yet checked on the 13 Pro.
 
@@ -319,12 +323,51 @@ efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})[* ] NixOS EAC\t.*/\1/p' | xargs -r -n
 sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-nixos.conf
 ```
 
-## Later round: the boot menu font
+## Step 5. Limine: a boot menu that can be read
+
+Was "Later round: the boot menu font". Written 2026-12-22. Not run yet.
 
 - Lanzaboote's menu is systemd-boot's text menu. It has no font setting.
 - Limine has a font scale option and its own Secure Boot signing with sbctl keys.
 - nixos-eac only needs the sbctl keys, but it asserts Lanzaboote.
-- Plan: finish the Intel report, then try a patch that accepts Limine.
+- The Intel report is filed (issue #3). So this round carries a local patch and proves it here.
+
+### What changes
+
+- `eac.nix`: Lanzaboote off, Limine on with Secure Boot, font scale 4x4.
+- `patches/nixos-eac-limine.patch`: nixos-eac accepts Limine. `flake.nix` applies it.
+- The keys do not change. Limine signs itself with the keys already in the firmware.
+  No firmware visit.
+- Limine installs to `/boot/efi/limine/` and `/boot/limine/`. It adds a firmware entry
+  "Limine" and puts it first. Lanzaboote's files and its "Linux Boot Manager" entry stay.
+
+### What the patch does
+
+Read from the module's source on 2026-12-22. `eac-boot` does not care which loader runs
+the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boot.
+
+- The build check accepts Limine with Secure Boot, key generation and enrolment on.
+- Lanzaboote wrote `/boot/loader/loader.conf`, and CachyOS's systemd-boot reads it. Limine
+  writes none. Without it the game entry's command line could be edited at boot. So
+  `eac-boot` now writes one: `timeout 0`, `editor no`.
+- `eac.default = true` is refused with Limine. It swaps the loader on the boot partition.
+- `bootctl set-oneshot` only writes a firmware variable. systemd's source does not ask
+  which loader is running. Read, not yet tested.
+- upstream's policy check passes with the patch, with three new Limine cases.
+  Its VM tests were not run. They only cover Lanzaboote.
+
+### The steps
+
+1. Land the draft in suchi and take the switch. That installs Limine.
+2. `sudo ops/limine-check.sh`. It reads and changes nothing. Go on only at PASS.
+3. Reboot. The menu should be Limine's, in a large font. Boot the newest generation.
+4. `sudo eac-boot`. In the game boot: `sudo eac-status`. Then start Fortnite to the lobby.
+5. Reboot back. Record each result in the Log.
+
+### Afterwards, once proven
+
+- Remove Lanzaboote's files from `/boot` and its firmware entry. Drop the flake input.
+- Offer the patch upstream, with this machine's result.
 
 ## Log
 
@@ -397,6 +440,12 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
   account tokens. Report text drafted in `docs/fortnite-eac-report/report-draft.md`.
 - 2026-12-21 23:20: the Intel result filed upstream as jaxxen-dev/nixos-eac issue #3.
   The text is in `docs/fortnite-eac-report/report-draft.md`.
+
+- 2026-12-22: step 5 written. nixos-eac patched locally to accept Limine. `eac.nix` moved
+  from Lanzaboote to Limine with font scale 4x4. The system and the game system both build.
+  `eac-boot` in the built system writes `loader.conf` with `editor no`. Nothing installed
+  yet: the running loader is still Lanzaboote's. `ops/limine-check.sh` written, not yet run
+  against a real install.
 
 ## Open items
 

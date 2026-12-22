@@ -21,7 +21,16 @@
     nixos-eac.url = "github:jaxxen-dev/nixos-eac/2a4679a1588f6ec28f54ad37c6b2ca40bfce7d0e";
   };
 
-  outputs = { self, nixpkgs, claude-code-flake, jantar, misra, lanzaboote, nixos-eac, ... }@inputs: {
+  outputs = { self, nixpkgs, claude-code-flake, jantar, misra, lanzaboote, nixos-eac, ... }@inputs:
+  let
+    # nixos-eac with a local patch that accepts Limine in place of Lanzaboote
+    # (docs/fortnite-eac.md, "The boot menu font"). Drop it when upstream takes the change.
+    nixos-eac-limine = nixpkgs.legacyPackages.x86_64-linux.applyPatches {
+      name = "nixos-eac-limine";
+      src = nixos-eac;
+      patches = [ ./patches/nixos-eac-limine.patch ];
+    };
+  in {
 
     nixosConfigurations = {
 
@@ -32,8 +41,8 @@
           ./configuration.nix
           jantar.nixosModules.default            # dashboard on VT12
           misra.nixosModules.default             # sensor cross-checks
-          lanzaboote.nixosModules.lanzaboote     # Secure Boot (settings in eac.nix)
-          nixos-eac.nixosModules.default         # anti-cheat boot (settings in eac.nix)
+          lanzaboote.nixosModules.lanzaboote     # the fallback loader, off (settings in eac.nix)
+          "${nixos-eac-limine}/module.nix"       # anti-cheat boot, patched (settings in eac.nix)
 	];
       };
     };

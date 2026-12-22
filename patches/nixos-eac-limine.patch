@@ -1,0 +1,87 @@
+diff --git a/module.nix b/module.nix
+index d433907..e985cd0 100644
+--- a/module.nix
++++ b/module.nix
+@@ -15,11 +15,18 @@ let
+   cfg = config.eac;
+   esp = config.boot.loader.efi.efiSysMountPoint;
+   lanzaboote = config.boot.lanzaboote or { };
+-  sbctlKeys = "${lanzaboote.pkiBundle or "/var/lib/sbctl"}/keys";
++  limine = config.boot.loader.limine or { };
++  # Limine with its own Secure Boot support, in place of Lanzaboote. It signs with sbctl's
++  # keys in sbctl's default place.
++  useLimine = (limine.enable or false) && !(lanzaboote.enable or false);
++  sbctlKeys =
++    if useLimine then "/var/lib/sbctl/keys" else "${lanzaboote.pkiBundle or "/var/lib/sbctl"}/keys";
+ 
+   silenced = name: lib.elem name cfg.silencedWarnings;
+-  # systemd-boot's editor is on unless loader.conf turns it off
+-  editor = lanzaboote.settings.editor or null;
++  # systemd-boot's editor is on unless loader.conf turns it off. Lanzaboote writes loader.conf
++  # from its settings. Limine writes none, so install_entry writes one from the same option.
++  editor =
++    if useLimine then config.boot.loader.systemd-boot.editor else lanzaboote.settings.editor or null;
+   editorOn =
+     !(
+       editor == false
+@@ -106,6 +113,12 @@ let
+         copy "$1/initrd" EFI/nixos-eac/initrd
+       fi
+       mkdir -p "$esp/loader/entries"
++      ${lib.optionalString useLimine ''
++        # Limine leaves no loader.conf for CachyOS's systemd-boot, which would then show its menu
++        # with the editor on. A leftover one from Lanzaboote is replaced too.
++        printf 'timeout 0\neditor %s\n' ${if editorOn then "yes" else "no"} >"$esp/loader/loader.conf.new"
++        mv -f "$esp/loader/loader.conf.new" "$esp/loader/loader.conf"
++      ''}
+       printf 'title NixOS (EAC)\nversion %s\nlinux /EFI/nixos-eac/vmlinuz\ninitrd /EFI/nixos-eac/initrd\noptions init=%s/init %s\n' \
+         "$(basename "$1")" "$1" "$(<"$1/kernel-params")" >"$esp/loader/entries/$entry.new"
+       mv -f "$esp/loader/entries/$entry.new" "$esp/loader/entries/$entry"
+@@ -208,7 +221,7 @@ let
+         die "Secure Boot is off"
+       fi
+       if sb_var SetupMode; then
+-        die "the firmware is in Setup Mode, let Lanzaboote enroll your keys first"
++        die "the firmware is in Setup Mode, let ${if useLimine then "Limine" else "Lanzaboote"} enroll your keys first"
+       fi
+       if [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" != 2 ]; then
+         die "no TPM 2.0 found"
+@@ -455,15 +468,35 @@ in
+       }
+       {
+         assertion =
+-          (lanzaboote.enable or false)
+-          && (lanzaboote.autoGenerateKeys.enable or false)
+-          && (lanzaboote.autoEnrollKeys.enable or false);
++          (
++            (lanzaboote.enable or false)
++            && (lanzaboote.autoGenerateKeys.enable or false)
++            && (lanzaboote.autoEnrollKeys.enable or false)
++          )
++          || (
++            useLimine
++            && (limine.secureBoot.enable or false)
++            && (limine.secureBoot.autoGenerateKeys or false)
++            && (limine.secureBoot.autoEnrollKeys.enable or false)
++          );
+         message = ''
+           nixos-eac: EAC is only proven with this Lanzaboote setup, which leaves sbctl's keys in
+           charge of the firmware so the CachyOS EAC CA can be added to db:
+             boot.lanzaboote.enable = true;
+             boot.lanzaboote.autoGenerateKeys.enable = true;
+             boot.lanzaboote.autoEnrollKeys.enable = true;
++          Limine with its own Secure Boot support is accepted in its place (tested on one machine):
++            boot.loader.limine.enable = true;
++            boot.loader.limine.secureBoot.enable = true;
++            boot.loader.limine.secureBoot.autoGenerateKeys = true;
++            boot.loader.limine.secureBoot.autoEnrollKeys.enable = true;
++        '';
++      }
++      {
++        assertion = !(useLimine && cfg.default);
++        message = ''
++          nixos-eac: eac.default isn't supported with Limine. It replaces the boot loader on the ESP
++          with CachyOS's systemd-boot, which can't list Limine's generations. Use eac-boot.
+         '';
+       }
+     ];

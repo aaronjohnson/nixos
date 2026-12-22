@@ -22,22 +22,41 @@
     extraGroups = [ "video" "networkmanager" ];
   };
 
-  # Step 2: Secure Boot with Lanzaboote. Passed step 1 on 2026-12-20 (all groups DMA-FQ).
-  # Lanzaboote replaces systemd-boot's installer but keeps its menu, and reads
-  # configurationLimit and consoleMode from the systemd-boot settings in configuration.nix.
-  # Safe to land before the firmware visit: with Secure Boot off the signed files boot
-  # like any others, and keys are only enrolled while the firmware is in Setup Mode.
+  # Step 2: Secure Boot. Passed step 1 on 2026-12-20 (all groups DMA-FQ).
+  # First with Lanzaboote (2026-12-20), which made and enrolled the keys in /var/lib/sbctl.
+  # Lanzaboote keeps systemd-boot's menu, and that menu has no font setting.
+  #
+  # Now Limine, for a boot menu that can be read on this panel. Limine signs itself with the
+  # same sbctl keys, so nothing is enrolled again and there is no firmware visit. It checks
+  # each kernel and initrd against a hash stored inside its signed binary.
+  # autoGenerateKeys and autoEnrollKeys only act when /var/lib/sbctl/keys is missing. It is
+  # not. They are on because nixos-eac requires them.
+  #
+  # To go back: set boot.lanzaboote.enable = true and boot.loader.limine.enable = false.
+  # Until Lanzaboote's files are cleaned off /boot, its "Linux Boot Manager" firmware entry
+  # still boots the generations it signed (firmware boot menu, F12).
   boot.loader.systemd-boot.enable = lib.mkForce false;
   boot.lanzaboote = {
-    enable = true;
+    enable = false;
     pkiBundle = "/var/lib/sbctl";        # the keys, on the encrypted disk
-    autoGenerateKeys.enable = true;      # made on the first boot (or switch) with this
+    autoGenerateKeys.enable = true;
     autoEnrollKeys = {
-      enable = true;                     # systemd-boot enrols them, once in Setup Mode
+      enable = true;
       includeMicrosoftKeys = true;       # option ROMs and other distros' shims (the default)
       # Framework: keep the keys the firmware came with, or its own updates won't install.
       includeFirmwareBuiltinKeys = true;
     };
+  };
+  boot.loader.limine = {
+    enable = true;
+    maxGenerations = 10;
+    secureBoot = {
+      enable = true;
+      autoGenerateKeys = true;
+      autoEnrollKeys.enable = true;
+    };
+    # The menu font, four times its 8x16 size: 90 columns by 30 rows on the 2880x1920 panel.
+    style.graphicalTerminal.font.scale = "4x4";
   };
   environment.systemPackages = [
     pkgs.sbctl
