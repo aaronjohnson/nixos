@@ -594,8 +594,52 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
 - 2026-12-22: the release's `mesa-hang-replay-userptr.patch` replaced with the committed
   version (204ab229f07, as `git format-patch` output). The user's freedesktop GitLab
   username is now `andormaybe`, so the fork will be `andormaybe/mesa`.
+- 2026-12-22: `fn` (in `~/dotfiles/bin`) starts the launcher with Mesa test switches:
+  `fn nrb` for `no-resource-barrier`, `fn cap` for the full replayable capture,
+  `fn FLAGS` for any other list, `fn --mesa DIR` for another driver build. Each start
+  is noted in `ops/log/fn.log`. Next test: `fn nrb` in the game boot, shadows on, lodge.
+- 2026-12-22: Mesa main's Intel drivers built with `ops/mesa-main-driver.sh` (main at
+  b374f8b63e0, iris and ANV and llvmpipe only, video frontend off). Linked at
+  `~/.local/share/eac-reports/mesa-main-driver`, not installed. In the normal boot
+  `vulkaninfo` reports "Mesa 27.0.0-devel" on the B390 with `VK_DRIVER_FILES` pointing
+  at it, and "Mesa 26.3.1" without. Not yet tried in the game:
+  `fn main` (short for `fn --mesa ~/.local/share/eac-reports/mesa-main-driver`),
+  shadows on, lodge.
 
 ## Open items
+
+### Pick up here: the Mesa tool patch
+
+Waiting on freedesktop to lift the new-account project limit:
+https://gitlab.freedesktop.org/freedesktop/freedesktop/-/work_items/4930
+
+When it is lifted:
+
+1. On gitlab.freedesktop.org, fork `mesa/mesa` into `andormaybe`. Public. Default
+   branch only.
+2. Push the commit that is waiting (204ab229f07, branch `intel-hang-replay-xe-userptr`):
+
+   ```bash
+   cd /usr/src/mesa
+   git remote add fork git@gitlab.freedesktop.org:andormaybe/mesa.git
+   git push fork intel-hang-replay-xe-userptr
+   ```
+
+   The push needs an SSH key on the GitLab account. If main has moved a lot, rebase
+   first: `git fetch origin && git rebase origin/main`.
+3. Open the merge request from the link the push prints. The description is the
+   user's own words. Facts for it: tested on main at b374f8b63e0 and on 26.3.1, kernel
+   7.3.5. Before: `Failed to bind BO ... Error: -22`. After: 3 resets in 3 runs, same
+   stop address as the game. Built with
+   `-Dgallium-drivers=softpipe -Dvulkan-drivers= -Dtools=intel -Dllvm=disabled`.
+4. Link the merge request from Mesa issue 17369, and note it in the Log here.
+
+Mesa's rules: every word posted there is the user's own, and no tool acts on their
+GitLab by itself. The patch is public meanwhile, in the GitHub release
+`xe-hang-2026-12-22`.
+
+### The rest
+
 
 - Where the Epic launcher comes from on NixOS. Answered on 2026-12-21: step 4.
 - Run `epic-games` against the real launcher. Done on 2026-12-21.
