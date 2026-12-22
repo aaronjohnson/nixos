@@ -1,35 +1,55 @@
---- a/src/intel/tools/intel_hang_replay_xe.c	2026-12-22 08:44:53.241680334 -0800
-+++ b/src/intel/tools/intel_hang_replay_xe.c	2026-12-22 08:50:49.341152200 -0800
-@@ -227,7 +227,8 @@
+diff --git a/src/intel/tools/intel_hang_replay_lib.h b/src/intel/tools/intel_hang_replay_lib.h
+index e557366567f..136498334da 100644
+--- a/src/intel/tools/intel_hang_replay_lib.h
++++ b/src/intel/tools/intel_hang_replay_lib.h
+@@ -22,6 +22,7 @@ struct gem_bo {
+    uint64_t size;
+    bool hw_img;
+    struct intel_hang_dump_block_vm_properties props;
++   void *userptr_map;
+ };
+ 
+ enum intel_hang_replay_address_status {
+diff --git a/src/intel/tools/intel_hang_replay_xe.c b/src/intel/tools/intel_hang_replay_xe.c
+index 4968f0f85dc..1122dc1f28f 100644
+--- a/src/intel/tools/intel_hang_replay_xe.c
++++ b/src/intel/tools/intel_hang_replay_xe.c
+@@ -8,6 +8,7 @@
+ #include "drm-uapi/xe_drm.h"
+ #include "common/intel_gem.h"
+ #include "intel_hang_replay_lib.h"
++#include "util/u_math.h"
+ 
+ static int syncobj_wait(int drm_fd, uint32_t *handles, uint32_t count, uint64_t abs_timeout_nsec,
+                         uint32_t flags)
+@@ -227,7 +228,7 @@ write_xe_bo_data(int drm_fd, uint32_t bo, int file_fd, size_t size, uint32_t pat
  static void *
  load_userptr_data(int file_fd, uint64_t bo_size)
  {
 -   void *map = malloc(bo_size);
-+   /* The xe userptr bind rejects an address that is not page aligned. */
-+   void *map = aligned_alloc(4096, (bo_size + 4095) & ~4095ull);
++   void *map = aligned_alloc(4096, align64(bo_size, 4096));
     if (!map) {
        fprintf(stderr, "Failed to allocate memory for USERPTR BO\n");
        return NULL;
-@@ -348,7 +349,10 @@
+@@ -348,7 +349,8 @@ process_xe_dmp_file(int file_fd, int drm_fd, const struct intel_device_info *dev
               fprintf(stderr, "Failed to allocate/load USERPTR BO data, skipping bind.\n");
               continue;
           }
 -         bo->offset = (uint64_t)(uintptr_t)map;
-+         /* A userptr bind takes the host address in the obj_offset/userptr
-+          * field. bind.addr stays the GPU address from the dump.
-+          */
-+         obj_offset = (uint64_t)(uintptr_t)map;
++         bo->userptr_map = map;
++         obj_offset = to_user_pointer(bo->userptr_map);
           bo->gem_handle = 0;
        } else {
           ret = bo->gem_handle = xe_bo_create(drm_fd, vm, bo);
-@@ -408,9 +412,7 @@
+@@ -408,9 +410,8 @@ process_xe_dmp_file(int file_fd, int drm_fd, const struct intel_device_info *dev
     /* Clean up host memory allocated for USERPTR binds. */
     util_dynarray_foreach(buffers, struct gem_bo, bo) {
        if (bo->props.mem_type == INTEL_HANG_DUMP_BLOCK_MEM_TYPE_USERPTR) {
 -         /* bo->offset holds the host memory address (map) */
 -         void *map = (void *)(uintptr_t)bo->offset;
 -         free(map);
-+         /* The host memory is released at process exit. */
++         /* bo->userptr_map holds the host memory address (map) */
++         free(bo->userptr_map);
        }
     }
  

@@ -7,6 +7,7 @@
 #
 #   ops/xe-hang-replay.sh                 the 2026-12-22 lodge reproducer, three runs
 #   ops/xe-hang-replay.sh DUMP.txt [N]    another devcoredump text file, N runs
+#   XE_TOOLS=DIR ops/xe-hang-replay.sh    use the tools in DIR (say, built from Mesa main)
 #
 # It needs the tools from ops/mesa-intel-tools.sh. It converts DUMP.txt to
 # DUMP.hang.dmp when that is missing. After the runs it saves the replay's own GPU
@@ -18,11 +19,12 @@ set -euo pipefail
 
 here="$(dirname "$(readlink -f "$0")")"
 log="$here/log/xe-hang-replay.log"
-tools="$HOME/.local/share/eac-reports/mesa-intel-tools/bin"
+tools="${XE_TOOLS:-$HOME/.local/share/eac-reports/mesa-intel-tools/bin}"
 src="${1:-$HOME/.local/share/eac-reports/2026-12-22/xe-devcoredump-0914.txt}"
 runs="${2:-3}"
 slot=/sys/class/drm/card0/device/devcoredump/data
-dmp="${src%.txt}.hang.dmp"
+# Tools from another Mesa version get their own hang dump: the format may differ.
+dmp="${src%.txt}${XE_TOOLS:+.alt}.hang.dmp"
 out="${src%.txt}-replay-$(uname -r)-$(date +%m%d-%H%M).txt"
 
 [ -x "$tools/intel_hang_replay" ] || { echo "no tools: run ops/mesa-intel-tools.sh" >&2; exit 1; }
@@ -57,5 +59,5 @@ if [ -e "$slot" ]; then
   echo "stopped at the same address as the game: $same"
 fi
 
-line="$(date -Is) $(uname -r) $(basename "$src"): resets $resets/$runs, same-stop $same"
+line="$(date -Is) $(uname -r) $(basename "$src")${XE_TOOLS:+ tools=$XE_TOOLS}: resets $resets/$runs, same-stop $same"
 echo "$line" >>"$log"

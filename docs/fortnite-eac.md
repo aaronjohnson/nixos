@@ -558,12 +558,50 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   no autonomous tools on its GitLab, and an LLM-written change carries
   `Generated-by: LLM`. So the user writes the message and opens the request.
   Issue 17369 was posted with text Claude drafted. That needs the user's attention.
+- 2026-12-22 12:05: the tool fix was reworked with the user, line by line: the cleanup
+  loop and its type check stay, the host pointer is kept in a new `userptr_map` field,
+  `align64` and `to_user_pointer` replace the raw arithmetic and cast. Built against
+  26.3.1 and tested: 3 resets in 3 runs, same stop address. `patches/` holds that
+  diff (plus one renamed comment). The branch in `/usr/src/mesa` is uncommitted; the
+  user writes the commit message.
+- 2026-12-22: tool fix committed in `/usr/src/mesa` as 168f765f7f6 on branch
+  `intel-hang-replay-xe-userptr`, with the user's own commit message and
+  `Generated-by: LLM`. Not pushed. The fork, the push and the merge request are the
+  user's to do.
+- 2026-12-22: the tool fix against Mesa main (27.0.0-devel). The patched file compiles
+  on main, and `intel_error2hangdump` builds and links. A runnable `intel_hang_replay`
+  from main was not obtained. A driver-less configuration builds a stub NIR and the
+  Intel tools do not link (`nir_print_instr`), with or without the patch. The Nix
+  recipe for 26.3.1 does not configure main: `-Damdgpu-virtio` was renamed, then
+  DirectX-Headers is too old. Stopped there. So: compile-tested on main, run-tested
+  on 26.3.1. /usr/src/mesa is now a full checkout.
+- 2026-12-22 12:53: **confirmed on Mesa main** (27.0.0-devel, b374f8b63e0 plus the
+  commit 168f765f7f6). Tools built in `/usr/src/mesa/build-tools` with
+  `-Dgallium-drivers=softpipe -Dvulkan-drivers= -Dtools=intel -Dllvm=disabled`. The
+  software renderer is only there so main builds its full NIR library. With no
+  graphics API at all, main builds a NIR stub and the Intel tools do not link
+  (rule from 931dba218ea). Results on kernel 7.3.5:
+  - unpatched main: `Failed to bind BO ... Error: -22`, no replay;
+  - main with the commit: 3 resets in 3 runs, same stop address as the game.
+  `ops/xe-hang-replay.sh` takes `XE_TOOLS=DIR` to use another build of the tools.
+- 2026-12-22: the Mesa commit now carries the author address the user chose for
+  upstream work. Its id changed from 168f765f7f6, and again when the sign-off line was added. Run `git -C /usr/src/mesa log -1` for the current one. Same content and
+  message. Still not pushed.
+- 2026-12-22: forking `mesa/mesa` was refused: "Limit reached. You cannot create
+  projects in your personal namespace." New freedesktop accounts have a project limit
+  of zero. The user asked for it to be lifted: https://gitlab.freedesktop.org/freedesktop/freedesktop/-/work_items/4930
+  The commit waits in `/usr/src/mesa` until then.
+- 2026-12-22: the release's `mesa-hang-replay-userptr.patch` replaced with the committed
+  version (204ab229f07, as `git format-patch` output). The user's freedesktop GitLab
+  username is now `andormaybe`, so the fork will be `andormaybe/mesa`.
 
 ## Open items
 
 - Where the Epic launcher comes from on NixOS. Answered on 2026-12-21: step 4.
 - Run `epic-games` against the real launcher. Done on 2026-12-21.
 - Watch nixos-eac issue #3 for replies.
+- Watch freedesktop issue 4930 (fork permission). When granted: fork, push the
+  branch, open the merge request.
 - Watch Mesa issue 17369 for replies. Offer `patches/mesa-hang-replay-userptr.patch`
   as a merge request. Try `INTEL_DEBUG=no-resource-barrier` in the game.
 - Report the Winterfest lodge GPU crash to Mesa or `xe`. Find out which first.
