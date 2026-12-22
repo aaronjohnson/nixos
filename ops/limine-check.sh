@@ -4,12 +4,20 @@
 #
 # It reads and changes nothing. It needs root to check the signature against the keys.
 #
-#   sudo ops/limine-check.sh      print the report, append it to ops/log/limine-check.log
+#   ops/limine-check.sh      print the report, append it to ops/log/limine-check.log
+#
+# It asks for root by itself: sudo in a terminal, the polkit prompt without one (as under
+# Claude Code's "!" prefix, which has no terminal for sudo to ask in).
 #
 # Exit 0: Limine is on the boot partition, signed with our key, first in the firmware's
 #         order, and the old loader is still there to fall back on.
 # Exit 1: something is missing. Do not reboot until it is understood.
 set -u
+
+if [ "$(id -u)" -ne 0 ]; then
+  if [ -t 0 ]; then exec sudo "$0" "$@"; fi
+  exec pkexec env PATH="$PATH" "$(readlink -f "$0")" "$@"
+fi
 
 log="$(dirname "$(readlink -f "$0")")/log/limine-check.log"
 esp=/boot

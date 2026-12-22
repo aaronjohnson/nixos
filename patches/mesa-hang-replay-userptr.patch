@@ -1,0 +1,35 @@
+--- a/src/intel/tools/intel_hang_replay_xe.c	2026-12-22 08:44:53.241680334 -0800
++++ b/src/intel/tools/intel_hang_replay_xe.c	2026-12-22 08:50:49.341152200 -0800
+@@ -227,7 +227,8 @@
+ static void *
+ load_userptr_data(int file_fd, uint64_t bo_size)
+ {
+-   void *map = malloc(bo_size);
++   /* The xe userptr bind rejects an address that is not page aligned. */
++   void *map = aligned_alloc(4096, (bo_size + 4095) & ~4095ull);
+    if (!map) {
+       fprintf(stderr, "Failed to allocate memory for USERPTR BO\n");
+       return NULL;
+@@ -348,7 +349,10 @@
+              fprintf(stderr, "Failed to allocate/load USERPTR BO data, skipping bind.\n");
+              continue;
+          }
+-         bo->offset = (uint64_t)(uintptr_t)map;
++         /* A userptr bind takes the host address in the obj_offset/userptr
++          * field. bind.addr stays the GPU address from the dump.
++          */
++         obj_offset = (uint64_t)(uintptr_t)map;
+          bo->gem_handle = 0;
+       } else {
+          ret = bo->gem_handle = xe_bo_create(drm_fd, vm, bo);
+@@ -408,9 +412,7 @@
+    /* Clean up host memory allocated for USERPTR binds. */
+    util_dynarray_foreach(buffers, struct gem_bo, bo) {
+       if (bo->props.mem_type == INTEL_HANG_DUMP_BLOCK_MEM_TYPE_USERPTR) {
+-         /* bo->offset holds the host memory address (map) */
+-         void *map = (void *)(uintptr_t)bo->offset;
+-         free(map);
++         /* The host memory is released at process exit. */
+       }
+    }
+ 

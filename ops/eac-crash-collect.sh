@@ -3,6 +3,7 @@
 #
 # Run it after a crash and before a reboot. The xe driver keeps one GPU dump at a
 # time and drops it on reboot. While one is held, a second crash records nothing.
+# A dump from a replay (intel_hang_replay) holds the slot too: collect after those.
 # So this saves the dump, checks the copy, then clears it for the next crash.
 #
 #   ops/eac-crash-collect.sh      asks for root only for the GPU dump: sudo in a
@@ -14,6 +15,7 @@
 #   xe-devcoredump-HHMM.txt  the driver's GPU dump, when one is held
 #   coredumps-HHMM.txt       this boot's process core dumps (the list, not the cores)
 #   Crashes/, Logs/          Fortnite's own crash folders and logs from this boot
+#   CrashReportClient/       Unreal's crash reporter logs: was it uploaded to Epic?
 #
 # Safe to run again: files already copied are left alone.
 #
@@ -61,7 +63,10 @@ if [ -e "$dump" ]; then
   # shellcheck disable=SC2016
   if $priv sh -c 'cat "$1" >"$2" && [ -s "$2" ] && chown "$3" "$2" && echo 1 >"$1"' \
     sh "$dump" "$f" "$(id -u):$(id -g)" && [ -s "$f" ]; then
-    got+=("gpu-dump:$(du -h "$f" | cut -f1)")
+    # Say whose dump it is. The slot keeps the first dump until it is cleared, so
+    # this can be an older one, not the crash just seen.
+    who="$(grep -a -m1 '^Process:' "$f" | cut -d' ' -f2- | tr ' ' '_')"
+    got+=("gpu-dump:$(du -h "$f" | cut -f1):${who:-unknown}")
   else
     $priv rm -f "$f" 2>/dev/null || rm -f "$f" 2>/dev/null || true
     echo "GPU dump present but not copied ($priv refused or empty). Left in place." >&2
@@ -85,6 +90,14 @@ if [ -d "$saved" ]; then
     n=$((n + 1))
   done < <(find "$saved/Crashes" "$saved/Logs" -mindepth 1 -maxdepth 1 -newermt "$boot" -print0 2>/dev/null)
   got+=("fortnite:$n")
+fi
+
+# Unreal's crash reporter logs: they say whether the crash was uploaded to Epic.
+crc="$(dirname "$(dirname "$saved")")/CrashReportClient/Saved/Logs"
+if [ -d "$crc" ]; then
+  mkdir -p "$out/CrashReportClient"
+  find "$crc" -maxdepth 1 -name '*.log' -newermt "$boot" -exec cp -n {} "$out/CrashReportClient/" \;
+  got+=("epic-upload:$(grep -l 'All uploads done' "$out"/CrashReportClient/*.log 2>/dev/null | wc -l)")
 fi
 
 line="$(date -Is) $(uname -r) -> $out: ${got[*]}"

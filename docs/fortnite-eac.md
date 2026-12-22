@@ -359,7 +359,7 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
 ### The steps
 
 1. Land the draft in suchi and take the switch. That installs Limine.
-2. `sudo ops/limine-check.sh`. It reads and changes nothing. Go on only at PASS.
+2. `ops/limine-check.sh`. It asks for root, reads, and changes nothing. Go on only at PASS.
 3. Reboot. The menu should be Limine's, in a large font. Boot the newest generation.
 4. `sudo eac-boot`. In the game boot: `sudo eac-status`. Then start Fortnite to the lobby.
 5. Reboot back. Record each result in the Log.
@@ -446,6 +446,98 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   `eac-boot` in the built system writes `loader.conf` with `editor no`. Nothing installed
   yet: the running loader is still Lanzaboote's. `ops/limine-check.sh` written, not yet run
   against a real install.
+- 2026-12-22 01:25: step 5 landed (17b677d, generation 105). Limine installed. Firmware
+  entry Boot0006 "Limine", first in the boot order. Boot0004 "Linux Boot Manager" second.
+- 2026-12-22 01:26: `ops/limine-check.sh` PASS. Loader signed with our db key, all files
+  named in the config present, font scale 4x4, Secure Boot on, 881 MB free on /boot.
+  Not rebooted yet.
+- 2026-12-22 01:30: rebooted into generation 105, then `sudo eac-boot`. Game boot at
+  01:31:50 through firmware entry Boot0005. Which loader ran the 01:30 boot was not
+  read from the logs. `ops/limine-check.sh` and `eac-status` in this boot still to record.
+- 2026-12-22 01:34:58: GPU crash in a solo match, in the warm-up phase on the staging
+  island, while sliding, before the battle bus. 40 seconds after warm-up began and
+  under two minutes after the game log opened. The same signature as the lodge:
+  `Engine reset: engine_class=rcs`, 33 timed-out jobs from `GameThread`, then
+  `DXGI_ERROR_DEVICE_REMOVED` and `GPU Crashed or D3D Device Removed`. Video memory in
+  use was 1.3 GB. So the crash is not only the lodge. It is the first one inside a match.
+  Collected with `ops/eac-crash-collect.sh` at 01:36 into
+  `~/.local/share/eac-reports/2026-12-22/`: the `xe` dump (105 MB), the kernel lines,
+  the Unreal crash folder with its minidump, and the game log. The dump slot is clear
+  for the next crash.
+- 2026-12-22: Epic gets these crashes by itself. Unreal's crash reporter sent all three
+  GPU crashes (both lodge ones and this one) with no prompt. Each upload was answered
+  204 and logged "All uploads done". It sends the game log, the crash context and the
+  minidump. It does not send the `xe` dump or the kernel lines, so the driver side
+  still needs its own report. Its logs are in the prefix under
+  `AppData/Local/CrashReportClient/Saved/Logs`. A copy is with the evidence.
+- 2026-12-22: Mesa report drafted in `docs/fortnite-eac-report/mesa-xe-draft.md`. Not
+  filed. Finding: all three hangs were in Unreal's `ShadowDepths` atlas pass. Both
+  `xe` dumps hold the hung batch's memory, so they can be decoded and maybe replayed
+  with Mesa's Intel tools (`-Dtools=intel`, not in the installed Mesa). Packed copies
+  of the dumps (`.zst`, 16 and 17 MB) are beside the originals.
+- 2026-12-22 01:52: `ops/mesa-intel-tools.sh` built Mesa 26.3.1 with `-Dtools=intel`.
+  Linked at `~/.local/share/eac-reports/mesa-intel-tools`, not installed. Both dumps
+  decode. In both the GPU stopped at a stall that waits for the draw before it, in
+  the shadow depth pass. The match dump stops just before the marker for Unreal's
+  `CustomDepth` pass, which matches the game's own breadcrumbs. Decoded text
+  (`.decoded.txt`) and replayable hang dumps (`.hang.dmp`) are beside the originals.
+  Not replayed. The draft has the detail.
+- 2026-12-22: shadows set to off for the next test. `sg.ShadowQuality` 1 to 0 in the
+  game's `GameUserSettings.ini`, with the game closed. Backup beside it as
+  `GameUserSettings.ini.shadow1.bak`. Lodge not yet entered with it.
+- 2026-12-22 08:31: replayed both hang dumps with `intel_hang_replay`, three times
+  each, in the game boot. Each run finished in 0.2 seconds. No engine reset. So no
+  reproducer yet. The dumps hold about 125 MB of a 1.3 GB VM, and the rest reads as
+  a scratch page. Next try: start the game with `INTEL_DEBUG=capture-all`, crash it
+  in the lodge, collect, convert, replay.
+- 2026-12-22 08:35: lodge entered with Shadows off, confirmed in the game's Video
+  settings. No hang. No engine reset in the kernel log up to 08:39. One try out of
+  one, against two hangs out of two with shadows at 1. Shadows off is the workaround
+  for now.
+- 2026-12-22 08:43:16: the capture-all run. Launcher started with
+  `INTEL_DEBUG=capture-all`, shadows back at 1, lodge entered, hung. Collected at 08:44:
+  707 MB dump, 159 buffers, 19.5 GB of address space. Hang dump 16 GB, in
+  `~/.local/share/eac-reports/2026-12-22/`.
+- 2026-12-22 08:56: the replay resets the engine, four runs out of four, 0.66 seconds
+  after submit. It needed `patches/mesa-hang-replay-userptr.patch`: Mesa's replay tool
+  could not bind `userptr` buffers on `xe`. The replay stops about 500 commands
+  earlier than the game did, at a `RESOURCE_BARRIER` before a `COMPUTE_WALKER`. So a
+  reproducible hang, not yet proven to be the same one. Compressed buffers are not
+  restored by the tool and may be why. Detail in the Mesa draft.
+- 2026-12-22 09:09:13: lodge with `INTEL_DEBUG=noccs,nohiz`, shadows at 1. It hung
+  all the same, 48 seconds after the game log opened. Same breadcrumbs:
+  `ShadowDepths`, atlas of `Spotlight_PresentsRight_Kick`. So colour compression and
+  the hierarchical depth buffer are not needed for the hang. No dump of this one:
+  the slot still held a dump from the 08:58 replay. A held dump is not dropped after
+  five minutes, as was assumed. It stays until cleared. The collect script now prints
+  whose dump it saved. The two replay dumps stop at the same address, `0x63faa09ac`.
+- 2026-12-22 09:14:29: lodge with `INTEL_DEBUG=capture-all,noccs,nohiz`. Hung again.
+  Dump collected: 800 MB, 156 buffers, none compressed. So the switches do reach
+  the game.
+- 2026-12-22 09:15: **reproducer.** The replay of that dump resets the engine three
+  runs out of three and stops at the same address as the game, `0x63e2b5f88`, with the
+  same engine registers. No game, Proton or anti-cheat needed. Stop point: a
+  `RESOURCE_BARRIER` after a draw into a depth buffer. Files in
+  `~/.local/share/eac-reports/2026-12-22/`: `xe-devcoredump-0914.txt` (and `.zst`),
+  `.hang.dmp` (16 GB), `.decoded.txt`, and the replay's own dump.
+- 2026-12-22 09:20: `ops/xe-hang-replay.sh` written and run in the game boot: 3 resets
+  in 3 runs, same stop address as the game. It logs to `ops/log/xe-hang-replay.log`.
+  Next: the same script in the normal boot, kernel 7.3.5.
+- 2026-12-22 09:24: step 5 read back from the logs, in the normal boot.
+  The 01:30 boot ran generation 105 (`init=` names its store path). Only Limine has an
+  entry for 105, so Limine started it, with Secure Boot on. The 09:22 boot says so
+  outright: `BootCurrent` 0006, loader "Limine 12.9.4".
+  `sudo eac-boot` from that Limine boot worked. The game boot's own check, "CachyOS's
+  signed systemd-boot started this boot", finished with no warning. `/boot/loader/loader.conf`
+  now reads `timeout 0` and `editor no`, the file the patch writes. So `bootctl set-oneshot`
+  does work with Limine as the loader. Anti-cheat let the game into a match at 01:34.
+  A plain reboot came back through Limine.
+  Still owed: `sudo eac-status` in a game boot started this way, and the user's word on
+  the menu font.
+- 2026-12-22 09:25: normal boot, kernel 7.3.5 (NixOS stock). `ops/xe-hang-replay.sh`:
+  3 resets in 3 runs, same stop address as the game, same registers. So the hang is
+  not the CachyOS kernel's. The report stays with Mesa first. Replay dump saved as
+  `xe-devcoredump-0914-replay-7.3.5-1222-0924.txt`.
 
 ## Open items
 
@@ -453,6 +545,12 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
 - Run `epic-games` against the real launcher. Done on 2026-12-21.
 - Watch nixos-eac issue #3 for replies.
 - Report the Winterfest lodge GPU crash to Mesa or `xe`. Find out which first.
+  It also happened in a match's warm-up on 2026-12-22, so the report is about the
+  engine reset, not the lodge. Two `xe` dumps are held now, one from each place.
+  Draft is written. Decoded. The replay did not hang. Shadows off avoids it (one try). A full-capture replay reproduces it.
+  It reproduces on 7.3.5 too. Next: file, with the user's go.
+  Offer the replay tool patch to Mesa too.
+- The game's settings file is back at `sg.ShadowQuality=1`. Set Shadows off again to play.
 - Does the lodge crash on the normal kernel too, in a mode without anti-cheat?
 - Move the nixos-eac pin back to main when upstream PR #2 merges.
 - Does the launcher update itself in place, or only by a new download?
