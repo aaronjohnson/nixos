@@ -606,6 +606,22 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   `fn main` (short for `fn --mesa ~/.local/share/eac-reports/mesa-main-driver`),
   shadows on, lodge.
 
+- 2026-12-22 15:28: game boot through `fn boot` (pkexec). Two tests, shadows at 1.
+  - **15:30 `fn main`, Mesa main's driver (27.0.0-devel, b374f8b63e0): the lodge did
+    not hang.** Game log open 15:31:17 to 15:34:36, the lodge level loaded, no GPU
+    crash line, no engine reset in the kernel log. The game and the anti-cheat
+    accepted the swapped driver. One run. That the game really loaded the main
+    driver was not checked from inside the session: next time, while it runs, look
+    for `libvulkan_intel.so` in the game process's maps.
+  - **15:34 `fn nrb`, the system driver (26.3.1) with `no-resource-barrier`: hung**
+    at 15:35:57, 27 seconds after the game log opened. Dump collected (91 MB,
+    `xe-devcoredump-1536.txt`). It stops at a `PIPE_CONTROL` (IPEHR `0x7a000004`,
+    ACTHD `0x63ebadd6c`), not at a barrier. So the barrier command is not the cause.
+  - Reading: 26.3.1 hangs six lodge entries out of six with shadows on. Main does
+    not, once. The fix is probably already in Mesa main. Next: confirm with a second
+    `fn main` run and the maps check, then find which change between 26.3.1 and main
+    does it.
+
 ## Open items
 
 ### Pick up here: the Mesa tool patch
