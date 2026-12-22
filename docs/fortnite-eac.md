@@ -622,6 +622,16 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
     `fn main` run and the maps check, then find which change between 26.3.1 and main
     does it.
 
+- 2026-12-22 15:41: second `fn main` run. In the game's Wine session, `explorer.exe` and
+  `xalia.exe` have `/nix/store/...-mesa-27.0.0-devel/lib/libvulkan_intel.so` mapped, and
+  the game process has `VK_DRIVER_FILES` set to the main build. The game process's own
+  map shows no Vulkan library at all, so that last step is inferred. No engine reset
+  from 15:41 to 15:44 with the game up.
+
+- 2026-12-22 15:44: the user entered the lodge in that second `fn main` run. No hang,
+  no engine reset. So Mesa main is two clean lodge entries out of two, against six
+  hangs out of six on 26.3.1. Next: tell Mesa issue 17369, then find the fixing change.
+
 ## Open items
 
 ### Pick up here: the Mesa tool patch
