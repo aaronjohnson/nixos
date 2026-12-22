@@ -344,6 +344,15 @@
     }];
     ensureDefaultPrinter = "HP_M118dw";
   };
+  # Away from home, or with the printer off, the name above does not resolve. NixOS adds
+  # the printer in CUPS's post-start step, under `set -e`, so that one failed `lpadmin`
+  # failed CUPS itself, and systemd restarted it 100 ms later, for as long as the printer
+  # stayed out of sight. On 2026-12-21 that was 130 restarts in 20 minutes. This turns
+  # `set -e` off for the step. A missing printer is logged once per start and CUPS stays up.
+  # The printer is added the next time CUPS starts with it in sight.
+  systemd.services.cups.postStart = lib.mkBefore ''
+    set +e
+  '';
 
   # Enable sound.
   # services.pulseaudio.enable = true;
