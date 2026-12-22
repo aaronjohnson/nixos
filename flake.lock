@@ -118,6 +118,22 @@
         "type": "github"
       }
     },
+    "nixos-eac": {
+      "locked": {
+        "lastModified": 1797863434,
+        "narHash": "sha256-sTcriiFqDJhYL/9jdoWViwXnZwuE8Forh9cQc8+7QpU=",
+        "owner": "jaxxen-dev",
+        "repo": "nixos-eac",
+        "rev": "2a4679a1588f6ec28f54ad37c6b2ca40bfce7d0e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jaxxen-dev",
+        "repo": "nixos-eac",
+        "rev": "2a4679a1588f6ec28f54ad37c6b2ca40bfce7d0e",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795234589,
@@ -162,6 +178,7 @@
         "jantar": "jantar",
         "lanzaboote": "lanzaboote",
         "misra": "misra",
+        "nixos-eac": "nixos-eac",
         "nixpkgs": "nixpkgs"
       }
     },

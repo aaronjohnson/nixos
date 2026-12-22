@@ -40,4 +40,11 @@
     };
   };
   environment.systemPackages = [ pkgs.sbctl pkgs.efibootmgr ];
+
+  # Step 3: the anti-cheat boot. Step 2 passed on 2026-12-20 (Secure Boot enabled, user mode).
+  # Builds a second system from this config with CachyOS's signed kernel and the settings
+  # the anti-cheat wants (lockdown, signed modules only, no kexec). It is not a menu entry:
+  # `sudo eac-boot` boots it once, and a plain reboot comes back here.
+  # Setup is run by hand (`sudo eac-setup`), so autoEnrollKeys stays off.
+  eac.enable = true;
 }

@@ -239,6 +239,17 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
   `sbctl status`: Setup Mode disabled, Secure Boot disabled. Enrolment files ready.
   Ten orphaned old-style entries removed with ops/clean-stale-boot-entries.sh.
   `sbctl status` and `bootctl status` need no root. `sbctl verify` does.
+- 2026-12-20 13:24: 2b passed. PK, KEK, db deleted one by one in the firmware (F2 alone
+  works, no Fn). The next boot enrolled our keys on its own. PK is ours. KEK holds ours and
+  Microsoft's 2011 and 2023. db holds ours, Microsoft's 2011 and 2023 CAs and Framework's
+  LaptopDB. dbx unchanged (20768 bytes). Secure Boot still off.
+- 2026-12-21: 2c passed. `bootctl status` says Secure Boot enabled (user). `sbctl status`
+  says Setup Mode disabled, vendor keys microsoft, builtin-db and builtin-KEK.
+- 2026-12-21: step 3 written. It did not build at nixos-eac main (e7d94c1). CachyOS had
+  replaced systemd-boot-cachyos-signed 262.2_1-1 with 262.3_1-1. The mirror answers the
+  old address with a web page, so Nix reports a hash mismatch. Pinned to upstream PR #2
+  (2a4679a), which only changes that version and hash. Builds. Move the pin back to main
+  when the PR merges.
 
 ## Open items
 

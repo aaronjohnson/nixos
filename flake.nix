@@ -13,9 +13,15 @@
     # Step 2 of the anti-cheat boot (docs/fortnite-eac.md).
     lanzaboote.url = "github:nix-community/lanzaboote/v1.2.0";
     lanzaboote.inputs.nixpkgs.follows = "nixpkgs";
+    # Fortnite's anti-cheat boot: this config on CachyOS's signed kernel, booted once
+    # through CachyOS's signed loader. Step 3 (docs/fortnite-eac.md). Pinned; no inputs.
+    # The pin is upstream PR #2 (cachyos-update/auto), not main yet: CachyOS replaced
+    # systemd-boot-cachyos-signed 262.2_1-1 with 262.3_1-1 and main no longer builds.
+    # Move it back to a main commit when that PR merges.
+    nixos-eac.url = "github:jaxxen-dev/nixos-eac/2a4679a1588f6ec28f54ad37c6b2ca40bfce7d0e";
   };
 
-  outputs = { self, nixpkgs, claude-code-flake, jantar, misra, lanzaboote, ... }@inputs: {
+  outputs = { self, nixpkgs, claude-code-flake, jantar, misra, lanzaboote, nixos-eac, ... }@inputs: {
 
     nixosConfigurations = {
 
@@ -27,6 +33,7 @@
           jantar.nixosModules.default            # dashboard on VT12
           misra.nixosModules.default             # sensor cross-checks
           lanzaboote.nixosModules.lanzaboote     # Secure Boot (settings in eac.nix)
+          nixos-eac.nixosModules.default         # anti-cheat boot (settings in eac.nix)
 	];
       };
     };
