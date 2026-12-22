@@ -538,12 +538,34 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   3 resets in 3 runs, same stop address as the game, same registers. So the hang is
   not the CachyOS kernel's. The report stays with Mesa first. Replay dump saved as
   `xe-devcoredump-0914-replay-7.3.5-1222-0924.txt`.
+- 2026-12-22 09:40: the report files are public as a GitHub release on this repo, tag
+  `xe-hang-2026-12-22` (user chose this over a bucket: free, no billing). The Mesa
+  issue text was rewritten to lead with the reproducer. Not filed yet: the user wants
+  it filed through Chrome, with a look before submit, and Chrome was not connected.
+- 2026-12-22 11:03: **one draw.** `ops/xe-hang-bisect.py` cuts the reproducer's batch
+  short and replays. A binary search ends on command 1459, a `3DPRIMITIVE_EXTENDED`
+  of 783 indexed vertices at `0x63e2b5600`. Cut before it: clean. Cut after it: reset.
+  The whole frame without that one draw: clean, twice. Without another draw: reset.
+  Its shaders have no loop. Disassembly saved beside the dump. Normal boot, 7.3.5.
+  Log in `ops/log/xe-hang-bisect.log`.
+- 2026-12-22: **filed** with Mesa as https://gitlab.freedesktop.org/mesa/mesa/-/work_items/17369
+  The user posted it by hand: Mesa's GitLab shows a bot check that Claude does not pass.
+- 2026-12-22: tool fix prepared for a Mesa merge request. Branch
+  `intel-hang-replay-xe-userptr` in `/usr/src/mesa` (main, 27.0.0-devel), change
+  uncommitted, also as `patches/mesa-hang-replay-userptr-main.patch`. The bug is still
+  on main; it came in with d1cad0da827. Mesa's rules (`docs/submittingpatches.rst`):
+  the commit message, comments and all GitLab text must be the submitter's own words,
+  no autonomous tools on its GitLab, and an LLM-written change carries
+  `Generated-by: LLM`. So the user writes the message and opens the request.
+  Issue 17369 was posted with text Claude drafted. That needs the user's attention.
 
 ## Open items
 
 - Where the Epic launcher comes from on NixOS. Answered on 2026-12-21: step 4.
 - Run `epic-games` against the real launcher. Done on 2026-12-21.
 - Watch nixos-eac issue #3 for replies.
+- Watch Mesa issue 17369 for replies. Offer `patches/mesa-hang-replay-userptr.patch`
+  as a merge request. Try `INTEL_DEBUG=no-resource-barrier` in the game.
 - Report the Winterfest lodge GPU crash to Mesa or `xe`. Find out which first.
   It also happened in a match's warm-up on 2026-12-22, so the report is about the
   engine reset, not the lodge. Two `xe` dumps are held now, one from each place.

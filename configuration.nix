@@ -84,6 +84,7 @@
     tofi
     yazi
     wl-clipboard
+    cliphist        # clipboard history: the kill ring behind Super+Y (~/dotfiles/bin/kill-ring)
     git
     gh
     rclone            # Google Drive (gdrive: remote)
