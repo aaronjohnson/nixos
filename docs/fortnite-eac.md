@@ -280,6 +280,34 @@ First game boot, 2026-12-21 21:03. No game yet, so nothing here is about a match
 - Not from the game boot: `cups.service` fails in a restart loop in the normal boot
   too. 644 failed starts in the boot before. Parked.
 
+### First matches
+
+Game boot of 2026-12-21 22:15. Fortnite Release-44.10 through GE-Proton11-14.
+
+- The game starts. Easy Anti-Cheat lets it into matches. One full match completed.
+- Rendering: D3D12 through vkd3d-proton, feature level SM6. Mesa 26.3.1, `xe` driver.
+  GuC firmware 70.72.1. Windowed fullscreen at 1440x960, 60 fps cap, Nanite off.
+- The Winterfest lodge crashes the GPU, two times out of two. The kernel logs
+  `Engine reset: engine_class=rcs` and timed-out jobs from `GameThread`. The game
+  reports `GPU Crashed or D3D Device Removed` (0x887A0005). Video memory in use was 1.4 GB.
+- The lobby and both matches drew without a crash. So this is a graphics bug on one
+  screen, not an anti-cheat result. It belongs with Mesa or `xe`, not with nixos-eac.
+- The `xe` dump of the first lodge crash is saved (101 MB). The driver holds one dump
+  at a time, so the second crash left none.
+- One segfault on the first start, before the lobby. Detail is in the Log. Not repeated
+  in three later starts.
+- `eac-status` in this boot, run at 22:59 after the matches: 21 of 21 OK. The output
+  is byte for byte the one from the first game boot, already in the report folder.
+- `journalctl -b -p warning`, read at 23:05: 304 lines. 157 are D-Bus duplicate-name
+  notices and 11 are CUPS policy notices, the usual boot noise.
+- Nothing at warning level from anti-cheat, the IOMMU or `xe`. No taint. The `xe` engine
+  resets are logged below warning level, so this view does not show them.
+- `nscd.service` failed again with start-limit-hit, at 22:15:40. It is still failed after
+  the matches. So it repeats in the game boot, and the game does not need it.
+- `systemd-hibernate-resume.service` failed again, as expected.
+- The rest matches the first game boot: `ucsi_acpi`, the three Bluetooth controller
+  warnings, `igen6_edac`. Still not compared with the normal kernel.
+
 ## Removing it all
 
 From the nixos-eac README. Turn `eac.enable` off and rebuild first.
@@ -346,15 +374,52 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
 - 2026-12-21: pre-switch check `gameBoot` added to `eac.nix`. Tested with the built
   script: on the game kernel `switch` and `test` fail, `boot` and `dry-activate` pass.
   With the kernel name faked to 7.3.5 all of them pass.
+- 2026-12-21 21:29: `epic-games` started the real launcher (0.139.0). Sign-in worked.
+  Fortnite installed (Release-44.10, GE-Proton11-14).
+- 2026-12-21 22:15: game boot for the first matches. Kernel 7.3.9-1-cachyos-eac.
+- 2026-12-21 22:18:36: Fortnite died with SIGSEGV on its first start, 22 seconds after
+  its log opened and before the lobby had loaded. The game log stops with no error and
+  there is no Unreal crash folder. The Epic launcher recorded exit code 0.
+  The core (PID 5228, 1.1 GB packed, in `coredumpctl`) shows thread 5232, named
+  `wine64`, on a native stack. It died inside Wine's own `segv_handler`, in
+  `save_context`, reading offset 0x2f0 from a null pointer. So a first fault reached
+  Wine's handler on a thread with no Wine thread block, and the handler itself crashed.
+  What raised the first fault is not known: its address is in anonymous memory.
+  Runtime GE-Proton11-14. Not repeated in three later starts.
+- 2026-12-21 22:24: GPU crash on entering the Winterfest lodge. See "First matches".
+- 2026-12-21 22:30 to 22:38: first match. Eliminated at 22:35, then spectating. At
+  22:38:52 the game shut down cleanly and FortniteLauncher started again six seconds
+  later, by itself as far as the logs show. Why is not logged. No anti-cheat violation.
+- 2026-12-21 22:40 to 22:52: a full match, back to the lobby. Anti-cheat raised nothing.
+- 2026-12-21 22:53: the lodge again. The same GPU crash, four seconds after entering.
+- 2026-12-21: `ops/eac-crash-collect.sh` written. Evidence is in
+  `~/.local/share/eac-reports/2026-12-21/`, outside this repo. The game's logs hold
+  account tokens. Report text drafted in `docs/fortnite-eac-report/report-draft.md`.
+- 2026-12-21 23:20: the Intel result filed upstream as jaxxen-dev/nixos-eac issue #3.
+  The text is in `docs/fortnite-eac-report/report-draft.md`.
 
 ## Open items
 
 - Where the Epic launcher comes from on NixOS. Answered on 2026-12-21: step 4.
-- Run `epic-games` against the real launcher. Check the sign-in link comes back to it.
+- Run `epic-games` against the real launcher. Done on 2026-12-21.
+- Watch nixos-eac issue #3 for replies.
+- Report the Winterfest lodge GPU crash to Mesa or `xe`. Find out which first.
+- Does the lodge crash on the normal kernel too, in a mode without anti-cheat?
 - Move the nixos-eac pin back to main when upstream PR #2 merges.
 - Does the launcher update itself in place, or only by a new download?
-- `nscd` start-limit-hit in the first game boot. Watch whether it repeats.
+- `nscd` start-limit-hit in the first game boot. It repeated on 2026-12-21 22:15.
+  Find out whether it is the game boot or the two uplinks arriving together.
 - `resume=` in the game boot. Ask upstream whether the module should drop it.
+- Parked wish (2026-12-21): hibernation in the game boot, someday. Two blocks today.
+  The CachyOS kernel has `CONFIG_HIBERNATION` off. And `lockdown=integrity`, which
+  anti-cheat requires, refuses hibernation by itself. It needs resume images the
+  kernel can authenticate. Watch upstream for that. Nothing to build now.
+  Encrypted hibernation, with the key sealed in the TPM, gets the user's vote.
+  Find the current patch series and its state before saying so anywhere public.
+- In the game boot logind says CanSuspend yes (s2idle), CanHibernate and
+  CanSuspendThenHibernate "na". `power.nix` closes the lid on battery with
+  suspend-then-hibernate and hibernates at 5%. Test what both do in the game boot
+  before trusting a closed lid or a low battery there.
 - Offer upstream the pre-switch check. The README only warns about `switch`.
 - suchi could offer `nixos-rebuild boot` in the game boot. That is in `~/dotfiles`.
 - `tiny_power_button` is missing from the CachyOS kernel. Check the power menu in the game boot.
