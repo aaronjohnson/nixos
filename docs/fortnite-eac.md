@@ -168,7 +168,7 @@ sudo eac-setup      # asks, then adds the CachyOS certificate to db. Backs up ke
 sudo eac-status     # from the normal boot: firmware checks only
 ```
 
-Install the Epic launcher and Fortnite from the normal boot. Then:
+Install the Epic launcher and Fortnite from the normal boot. Step 4 has the launcher. Then:
 
 ```bash
 sudo eac-boot       # copies kernel and initrd to the boot partition, reboots once
@@ -179,9 +179,57 @@ Start the game. The first launch asks for a password to install Epic's service.
 
 In the game boot:
 
-- Rebuild with `nixos-rebuild boot`, never `switch`.
-- Hibernate does not work. Lockdown blocks it. Lid-close behaviour is untested.
+- Rebuild with `nixos-rebuild boot`, never `switch`. suchi's land ends with a switch.
+  Committing there is fine. The switch is not.
+- Since 2026-12-21 the config refuses it. `eac.nix` has a pre-switch check that fails
+  `switch` and `test` on the game kernel and says why. `boot` still works.
+- If a switch got through anyway, reboot and run `sudo eac-boot` again. The switch
+  puts the regular system on the game kernel. It swaps nix-ld for the stub loader.
+  The anti-cheat installer is a plain Linux binary and needs nix-ld.
+- Hibernate does not work. The CachyOS kernel is built without it. Lid-close
+  behaviour is untested.
 - Treat it as gaming only. Epic's service runs as root. See the next section.
+
+## Step 4. The launcher and the game
+
+Epic ships its Linux launcher as a download, not as a Nix package. It is a preview.
+Reports say Epic supports it on Ubuntu, Debian and Fedora only. The AppImage is the
+one to take.
+
+`epic-games` runs it. The package is `pkgs/epic-games.nix`. Steam is already in both
+boots (`games.nix`), and the wrapper borrows Steam's runtime environment.
+
+1. Log in as the games login, `khiladi`.
+2. Download the AppImage from Epic's launcher page into `~/Downloads`.
+   The page was reported as launcher.epicgames.com. Not yet checked from here.
+3. Run `epic-games`. The first run unpacks the AppImage into `~/.cache/epic-games`.
+4. Sign in and install Fortnite. This part works in either boot.
+5. In the game boot, start the game. The first launch asks for the password.
+
+What the wrapper adds, both found by `/usr/src/eac/fortnite-nixos-claudified`:
+
+- Four libraries Steam's environment lacks: libgpg-error, libgcrypt, e2fsprogs, gmp.
+  Without them the launcher stops on `libgpg-error.so.0`.
+- The host `/tmp`. The stock `steam-run` has a private one. The anti-cheat installer
+  unpacks in `/tmp` and starts through `systemd-run`, outside the sandbox. With a
+  private `/tmp` it fails with "service installation failed with 203".
+
+Checked on 2026-12-21: it builds, it picks the newest download, it refuses a broken
+one, its `steam-run` sees the host `/tmp`, and the four libraries resolve.
+Not yet run against the real launcher.
+
+### Who updates what
+
+- **This repo** updates the signed kernel and loader, through the nixos-eac pin.
+  `nix flake update nixos-eac`, then rebuild. Upstream's bot proposes a new pin each
+  day CachyOS publishes one. CachyOS removes old packages from its mirror, so an old
+  pin stops building. That happened on 2026-12-21.
+- **Epic's launcher** updates the game, Proton and the anti-cheat service. The game
+  and Proton live in `~/.local/share/com.epicgames.eglv2`. The service lives in
+  `/usr/local/bin` and `/usr/lib/systemd/system`. NixOS manages none of them.
+- **The launcher itself** is whatever AppImage is newest in `~/Downloads`. A new
+  download is unpacked on the next start. Whether it also updates itself in place is
+  not known yet.
 
 ## Privacy in the game boot
 
@@ -201,6 +249,36 @@ In the game boot:
 - Does the game start? Does a full match complete? Which rendering mode?
 - Step 1 checklist results.
 - Module differences listed under "State".
+
+### Recorded so far
+
+First game boot, 2026-12-21 21:03. No game yet, so nothing here is about a match.
+
+- nixpkgs 2786a2a (26.11.20261121). nixos-eac 2a4679a. Kernel 7.3.9-1-cachyos-eac.
+  Loader systemd-boot 262.3-1-arch. Firmware INSYDE 0.770, BIOS 03.02 (2026-05-26).
+- `eac-status`: 7 of 7 in the normal boot, 21 of 21 in the game boot.
+- IOMMU: all 21 groups DMA-FQ. No DMAR faults in the kernel log.
+- Lockdown is integrity. The kernel is not tainted.
+- Up: `xe` graphics on the panel at 2880x1920, 120 Hz. Hyprland. The NPU
+  (`/dev/accel/accel0`). Wifi. Bluetooth powered. SOF audio with a sink.
+- Not loaded, as predicted: `i3c`, `regmap_i3c`, `cmdlinepart`, `ofpart`,
+  `tiny_power_button`. `btrfs` is built in.
+- The one-shot entry was removed after boot. BootOrder still starts with Lanzaboote's
+  loader, so a plain reboot is the normal boot.
+- `systemd-hibernate-resume.service` fails. The kernel has `CONFIG_HIBERNATION` off,
+  so `/sys/power/resume_offset` does not exist, and the config still passes `resume=`.
+  Expected, harmless.
+- `nscd.service` failed with start-limit-hit. Wifi and the phone tether came up in
+  the same second and it was started five times. Not seen in the three boots before.
+  `sudo systemctl reset-failed nscd && sudo systemctl start nscd` clears it. That
+  evening the stray switch restarted it.
+- `intel_iommu=on iommu.passthrough=0` is on the command line twice. Step 1 sets it
+  and so does the module. Harmless.
+- Kernel warnings worth a line: `ucsi_acpi USBC000:00: GET_CABLE_PROPERTY failed (-5)`,
+  three `Bluetooth: hci0: Controller device warning` lines, `igen6_edac` mapping
+  multiple BARs. Not compared with the normal kernel yet.
+- Not from the game boot: `cups.service` fails in a restart loop in the normal boot
+  too. 644 failed starts in the boot before. Parked.
 
 ## Removing it all
 
@@ -250,9 +328,34 @@ sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-n
   old address with a web page, so Nix reports a hash mismatch. Pinned to upstream PR #2
   (2a4679a), which only changes that version and hash. Builds. Move the pin back to main
   when the PR merges.
+- 2026-12-21 20:59: step 3 landed (b266c10, generation 102). `sudo eac-setup` run. The
+  CachyOS EAC CA is in db. Keys saved in `/var/lib/nixos-eac/keys-20261221T205941`.
+  Firmware entry Boot0005 "NixOS EAC" added, last in the boot order.
+- 2026-12-21 21:01: `eac-status` in the normal boot: 7 of 7 OK.
+- 2026-12-21 21:03: first game boot, through `sudo eac-boot`. `eac-status`: 21 of 21 OK.
+  "This boot meets the requirements of Easy Anti-Cheat Linux v2." Both outputs are in
+  `docs/fortnite-eac-report/`. What else was seen is under "Recorded so far".
+- 2026-12-21 21:10: a `nixos-rebuild switch` ran in the game boot, through pkexec, the
+  way suchi's land runs it. It put
+  the regular system (generation 102) on the game kernel. `/lib64/ld-linux-x86-64.so.2`
+  went from nix-ld to the stub loader. `eac-boot-check.service` was stopped. Nothing on
+  disk was harmed. That boot is not a clean one to test the game in. Fix: reboot, then
+  `sudo eac-boot` again.
+- 2026-12-21: step 4 written. `epic-games` builds and passes its local checks. Not yet
+  run against the real launcher. No game installed yet.
+- 2026-12-21: pre-switch check `gameBoot` added to `eac.nix`. Tested with the built
+  script: on the game kernel `switch` and `test` fail, `boot` and `dry-activate` pass.
+  With the kernel name faked to 7.3.5 all of them pass.
 
 ## Open items
 
-- Where the Epic launcher comes from on NixOS. Not yet looked up.
+- Where the Epic launcher comes from on NixOS. Answered on 2026-12-21: step 4.
+- Run `epic-games` against the real launcher. Check the sign-in link comes back to it.
+- Move the nixos-eac pin back to main when upstream PR #2 merges.
+- Does the launcher update itself in place, or only by a new download?
+- `nscd` start-limit-hit in the first game boot. Watch whether it repeats.
+- `resume=` in the game boot. Ask upstream whether the module should drop it.
+- Offer upstream the pre-switch check. The README only warns about `switch`.
+- suchi could offer `nixos-rebuild boot` in the game boot. That is in `~/dotfiles`.
 - `tiny_power_button` is missing from the CachyOS kernel. Check the power menu in the game boot.
 - `khiladi` gets a bare Hyprland session. Decide whether it needs the dotfiles.

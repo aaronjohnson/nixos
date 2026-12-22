@@ -1,0 +1,9 @@
+[ OK ] Secure Boot is enabled
+[ OK ] Setup Mode is disabled
+[ OK ] TPM 2.0 found
+[ OK ] SHA-256 PCR bank is active
+[ OK ] CachyOS EAC CA is enrolled
+[ OK ] /nix/store/x4zssb9xl93zzvli3ajihmxkacgbs3pn-linux-cachyos-eac-7.3.9-1/bzImage is signed by CachyOS
+[ OK ] /boot/EFI/cachyos-eac/systemd-bootx64.efi is signed by CachyOS
+
+The boot files are ready. Boot the EAC entry to check the running kernel.

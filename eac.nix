@@ -39,7 +39,14 @@
       includeFirmwareBuiltinKeys = true;
     };
   };
-  environment.systemPackages = [ pkgs.sbctl pkgs.efibootmgr ];
+  environment.systemPackages = [
+    pkgs.sbctl
+    pkgs.efibootmgr
+    # Step 4: `epic-games`, Epic's Linux launcher. Epic ships it as an AppImage to
+    # download. This runs the newest one in ~/Downloads through Steam's runtime
+    # environment, with the host /tmp the anti-cheat installer needs.
+    (pkgs.callPackage ./pkgs/epic-games.nix { })
+  ];
 
   # Step 3: the anti-cheat boot. Step 2 passed on 2026-12-20 (Secure Boot enabled, user mode).
   # Builds a second system from this config with CachyOS's signed kernel and the settings
@@ -47,4 +54,24 @@
   # `sudo eac-boot` boots it once, and a plain reboot comes back here.
   # Setup is run by hand (`sudo eac-setup`), so autoEnrollKeys stays off.
   eac.enable = true;
+
+  # No `switch` in the game boot. The game boot is this config on CachyOS's kernel, and a
+  # switch there puts the regular system on that kernel. On 2026-12-21 that swapped
+  # nix-ld for the stub loader, and the anti-cheat installer needs nix-ld.
+  # So `switch` and `test` refuse there. `nixos-rebuild boot` still works, and so does
+  # everything in the normal boot. NIXOS_NO_CHECK=1 overrides, as for any such check.
+  system.preSwitchChecks.gameBoot = ''
+    case "''${2-}" in
+      boot|dry-activate) exit ;;
+    esac
+    release=$(< /proc/sys/kernel/osrelease)
+    case "$release" in
+      *-cachyos-eac)
+        echo "This is the game boot ($release)."
+        echo "A switch here would put the regular system on the game kernel."
+        echo "Use 'nixos-rebuild boot', or reboot and switch from the normal boot."
+        exit 1
+        ;;
+    esac
+  '';
 }

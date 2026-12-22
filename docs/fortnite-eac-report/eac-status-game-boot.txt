@@ -1,0 +1,23 @@
+[ OK ] Secure Boot is enabled
+[ OK ] Setup Mode is disabled
+[ OK ] TPM 2.0 found
+[ OK ] SHA-256 PCR bank is active
+[ OK ] CachyOS EAC CA is enrolled
+[ OK ] /nix/store/x4zssb9xl93zzvli3ajihmxkacgbs3pn-linux-cachyos-eac-7.3.9-1/bzImage is signed by CachyOS
+[ OK ] /boot/EFI/cachyos-eac/systemd-bootx64.efi is signed by CachyOS
+[ OK ] lockdown=integrity
+[ OK ] lsm=landlock,lockdown,yama,integrity,bpf
+[ OK ] iommu.passthrough=0
+[ OK ] intel_iommu=on
+[ OK ] module.sig_enforce=1
+[ OK ] sysctl.kernel.kexec_load_disabled=1
+[ OK ] Lockdown is in integrity mode
+[ OK ] BPF LSM is active
+[ OK ] Module signatures are enforced
+[ OK ] kexec is disabled
+[ OK ] BTF is available
+[ OK ] The kernel does not load ACPI tables from the initramfs
+[ OK ] IOMMU is enabled
+[ OK ] Boot was verified by CachyOS EAC CA
+
+All checks passed. This boot meets the requirements of Easy Anti-Cheat Linux v2.
