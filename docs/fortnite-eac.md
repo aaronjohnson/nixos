@@ -650,6 +650,21 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   workspace 10. Not retested yet. The clean lodge results on main are from XWayland
   mode.
 
+- 2026-12-22 21:11: Wayland mode retest (`fn main way go`), Mesa main. The `go` link
+  works: the launcher logs `launch source=deep_link` and the game starts with no
+  click. The game window is a native Wayland window on workspace 10, full screen,
+  1440 x 960 (the panel's logical size at scale 2), and stays there. User: "fps is
+  mid-50s nice and crisp". Settings: XeSS, 3D resolution 100, limit 120, shadows 1.
+  No engine reset and no GPU dump. No flipping. Lodge entry in this mode: clean ("lodge
+  works, fine"). That is the third clean lodge entry on Mesa main, and the first in
+  Wayland mode.
+
+- What the hang looks like, in the user's words (2026-12-22): "When it does not work
+  the lobby renders, the color looks off, and it freezes without audio. When it works
+  there is no lobby and the lodge comes closer." So the failing frame is drawn during
+  the lobby-to-lodge change, while the lobby is still on screen. That fits the
+  reproducer: the hang is in the shadow atlas pass of a frame.
+
 ## Open items
 
 ### Pick up here: the Mesa tool patch
