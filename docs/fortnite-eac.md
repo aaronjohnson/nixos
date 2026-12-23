@@ -678,6 +678,38 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   shadow pass, so it says nothing about the hang. For hang tests use a DirectX 12
   snapshot with shadows on (`windowed-fullscreen` or `hang-baseline`).
 
+- 2026-12-22 night: the driver that works is our own build of Mesa main (`fn main`),
+  not a release. Which release first has the fix is not known. Built the 26.3.3
+  Intel driver to find out (`ops/mesa-main-driver.sh mesa-26.3.3`, which now takes a
+  tag; link `~/.local/share/eac-reports/mesa-26.3.3-driver`; vulkaninfo: "Mesa
+  26.3.3"). There are 73 changes under `src/intel` between 26.3.1 and 26.3.3. The
+  first build failed before compiling: `/usr/src/mesa` is a blobless partial clone,
+  and Nix's git reader cannot fetch missing files. `git archive TAG >/dev/null`
+  fetches a tag's files; done for 26.3.3 and 26.3.2. **Not tested in the game yet.**
+
+  The test, with the settings that hang on 26.3.1 (game closed first):
+
+      fn use hang-baseline          DirectX 12, shadows on, as on the first hang
+      fn mesa 26.3.3 go bye         XWayland mode, as on the first hangs
+      (enter the lodge)
+      fn use performance-2880       back to the playing setup afterwards
+
+  Clean lodge: a NixOS update to 26.3.3 or later fixes it without our build, and
+  26.3.2 is the next to try (`ops/mesa-main-driver.sh mesa-26.3.2`). A hang: the fix
+  is only on main so far; collect with `ops/eac-crash-collect.sh`, then bisect main.
+  One clean entry is weak evidence: 26.3.1 hung 6 of 6, so two clean entries are
+  worth having before believing it.
+- **2026-12-23 06:39, 26.3.3 hangs.** `fn use hang-baseline`, then `fn mesa 26.3.3
+  go bye`. Game up at 06:38:49; the kernel logged "Timedout job ... in GameThread"
+  at 06:39:18, about 30 s in. Collected at 06:42 into
+  `~/.local/share/eac-reports/2026-12-23/` (GPU dump 48 MB). So the fix is not in
+  26.3.3; it is on main only, somewhere up to `b374f8b63e0`. Next is a bisect of
+  main for the change that fixes it. One gap: the driver the game loaded was not
+  read from the process (its library list needs root, and the game had exited
+  before that was run). `fn` printed the 26.3.3 path, and the same switch gave the
+  clean runs on main. The game's own log is no help: it shows a made-up driver
+  number, "35.0.999.9999".
+
 ## Open items
 
 ### Pick up here: the Mesa tool patch
