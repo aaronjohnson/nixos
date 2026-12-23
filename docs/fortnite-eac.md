@@ -665,6 +665,19 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   the lobby-to-lodge change, while the lobby is still on screen. That fits the
   reproducer: the hang is in the shadow atlas pass of a frame.
 
+- Correction to the 21:11 entry: "3D resolution 100" was read from
+  `sg.ResolutionQuality`, but with XeSS on, the XeSS preset sets the draw size
+  (`XeSSQuality=2`, shown to the user as Balanced). Dynamic resolution was also on
+  (`bUseDynamicResolution=True`) with the limit at 120, so the draw size moved by
+  itself. Treat fps figures from that day as rough.
+
+- 2026-12-22 21:33: the user changed to a playing setup, snapshot `performance-2880`:
+  rendering mode Performance (`PreferredFeatureLevel=es31`), 2880 x 1920 (the game
+  offers the panel's real size in Wayland mode), exclusive Fullscreen, limit 60,
+  shadows off, lower dials, GPU crash debugging on. Not run yet. This setup avoids the
+  shadow pass, so it says nothing about the hang. For hang tests use a DirectX 12
+  snapshot with shadows on (`windowed-fullscreen` or `hang-baseline`).
+
 ## Open items
 
 ### Pick up here: the Mesa tool patch
