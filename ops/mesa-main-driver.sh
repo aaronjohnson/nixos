@@ -26,6 +26,13 @@ link="$HOME/.local/share/eac-reports/mesa-$name-driver"
 rev="$(git -C /usr/src/mesa rev-parse "$ref^{commit}")"
 version="$name"
 [ "$ref" = main ] && version="27.0.0-devel"
+# A bare commit id: one step of a search through main. Linked as mesa-bisect-ID-driver,
+# so the game takes it with: fn mesa bisect-ID
+if [[ "$ref" =~ ^[0-9a-f]{7,40}$ ]]; then
+  name="bisect-${rev:0:11}"; version="27.0.0-devel"
+  link="$HOME/.local/share/eac-reports/mesa-$name-driver"
+  git -C /usr/src/mesa archive "$rev" >/dev/null   # a partial clone: fetch this commit's files first
+fi
 echo "building Mesa $ref at $rev"
 
 nix build --impure --out-link "$link" --print-build-logs --expr "

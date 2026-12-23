@@ -753,6 +753,56 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   user, so the read needs root:
   `pkexec sh -c "grep -o '/nix/store/[^ ]*libvulkan_intel[^ ]*' /proc/PID/maps | sort -u"`.
   The 26.3.3 run at 06:39 was not read this way.
+- **2026-12-23 07:30, CORRECTION: 26.3 has Jay too.** The entry above ("26.3 has
+  only the old one, brw") is wrong and was never checked. `mesa-26.3.1`,
+  `mesa-26.3.3` and the branch point all have `src/intel/compiler/jay`, the
+  `no-jay` switch, and Jay on by default for Xe2 and Xe3. So every hang so far
+  was with Jay, and what the `no-jay` runs on main showed is only that brw on
+  main also gets through the lodge. It does not clear Jay: the fix may well be
+  one of the many "jay:" changes on main. The commit-message search below left
+  Jay changes out on the strength of the wrong belief; that part needs redoing.
+  The test this opens: the hanging release with Jay off (`fn mesa 26.3.3 no-jay`,
+  or the system driver with `fn no-jay`). Clean there would put the bug in Jay
+  and give a workaround needing no build of our own.
+- **2026-12-23 07:16 on, the search through main, with the game.** Candidates: 1357
+  changes in `deeb191f15b..b374f8b63e0` under `src/intel src/vulkan src/compiler
+  src/util` (list order newest first). `ops/mesa-main-driver.sh COMMIT` builds one
+  in about 2.5 min as `mesa-bisect-ID-driver`; `fn mesa bisect-ID go bye` runs it.
+  `fn` now reads the loaded driver and INTEL_DEBUG from the game (root, once per
+  start) into `ops/log/fn.log`; every run below was confirmed that way.
+  | time | driver | result |
+  |---|---|---|
+  | 07:16 | df7e5437830 (11-21, no. 679) | clean lodge |
+  | 07:22 | 1ee0d193c81 (11-06, no. 1018) | clean lodge |
+  | 07:26 | 00a0489fdb8 (10-27, no. 1188) | froze at "loading plugins", SIGSEGV 07:28:04, no GPU timeout: no answer |
+  | 07:30 | 26.3.3 with `no-jay` | froze before the lodge (game log stops 07:31:21), SIGSEGV 07:31:46, no GPU timeout: no answer |
+  So the fix is in nos. 1018 to 1357, on or before 2026-11-06, if the two clean
+  runs hold. **A second fault is in the way:** the game process freezes and dies
+  with SIGSEGV, with no "Timedout job", no GPU dump and no Unreal crash folder (the
+  real hang leaves all three; its Unreal record says CrashType GPUCrash). Seen
+  three times: main `no-jay` 06:47, 00a0489fdb8, 26.3.3 `no-jay`. The backtrace is
+  only Wine's fault handler. One guess, unproven: it comes on a configuration's
+  first run, while every shader is compiled afresh (main `no-jay` crashed first,
+  then ran clean). Rerun before believing any such result.
+- **2026-12-23 07:39, 00a0489fdb8 second run: SIGSEGV again** at 07:40:00, 34 s
+  after the driver loaded, game log stops at frame 42, no GPU timeout. Two of two:
+  this build cannot be tested (and the first-run guess does not hold for it). It
+  is skipped. The search now picks points that split the 76 Jay changes left in
+  nos. 1018 to 1357. Next: e98491a7ede (11-03, no. 1103).
+- **2026-12-23 07:41, e98491a7ede (11-03, no. 1103): clean lodge**, confirmed from
+  the game. The fix is on or before 2026-11-03: nos. 1103 to 1357, 49 Jay changes.
+  Next: acb4c6e4903 (11-02, no. 1130).
+- **2026-12-23 07:33, 26.3.3 with `no-jay`, second run: the lodge is entered.**
+  Confirmed from the game: `mesa-26.3.3/lib/libvulkan_intel.so`, `INTEL_DEBUG=no-jay`.
+  No GPU timeout, no crash, game alive throughout. The user: "Going from the
+  lobby/lodge no sound back to play and back to lodge then enters lodge." So the
+  first selection sat on the lobby frame with no sound (picture
+  `screen-073412-26.3.3-no-jay.png` in the reports folder: a whole, normal lobby
+  frame, game still writing its log), and after Play and back, the lodge came
+  up. With Jay on, the same release hangs the GPU there every time (7 of 7).
+  **So the hang needs Jay.** One clean entry; the first-run guess fits again
+  (07:30 froze and died, 07:33 fine). A workaround to try on the stock system
+  driver: `fn no-jay go bye`.
 - **2026-12-23, reading the commit messages instead of bisecting.** The user's idea.
   We do not know which file the fix is in, only the symptom (one draw in the shadow
   pass). Of the changes on main under `src/intel`, `src/vulkan`, `src/compiler`,
