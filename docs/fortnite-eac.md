@@ -632,6 +632,24 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   no engine reset. So Mesa main is two clean lodge entries out of two, against six
   hangs out of six on 26.3.1. Next: tell Mesa issue 17369, then find the fixing change.
 
+- 2026-12-22 15:48 onward: the user changed game settings in the running `fn main`
+  session, after the clean lodge entry (game log: first apply at 15:48:24). So both
+  clean lodge entries on Mesa main were made with the settings 26.3.1 hung on. Changed
+  since: fullscreen mode 1 to 0, anti-aliasing TSR Low to XeSS, 3D resolution 100 to 50,
+  frame limit 60 to 120, motion blur on, FPS counter on. Shadows still 1. Any later
+  lodge test is under these new settings: note that when comparing.
+
+- 2026-12-22 16:03 and 16:10: Wayland mode (`fn main way`, Proton's Wayland driver) on
+  Mesa main. It starts, and the anti-cheat accepts it. Problems seen: at 16:03 a
+  720 x 480 window and "a weird amalgamation of the lodge and the lobby" (not seen by
+  Claude, no GPU reset, clean exit); at 16:10 the window flipping between full screen
+  and windowed. Likely causes: the game was in exclusive Fullscreen at 720 x 480, and
+  a Hyprland rule forced full screen from the other side. Both changed at 16:12: the
+  game set to Windowed Fullscreen (snapshot `windowed-fullscreen`, the earlier state
+  kept as `before-windowed-fullscreen`), and the rule now only places the window on
+  workspace 10. Not retested yet. The clean lodge results on main are from XWayland
+  mode.
+
 ## Open items
 
 ### Pick up here: the Mesa tool patch
