@@ -709,6 +709,67 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
   before that was run). `fn` printed the 26.3.3 path, and the same switch gave the
   clean runs on main. The game's own log is no help: it shows a made-up driver
   number, "35.0.999.9999".
+- **2026-12-23, the replay cannot bisect the driver.** It plays back the GPU commands
+  26.3.1 wrote; no driver is in that loop (it reset the GPU with tools built from
+  main too, 12-22 12:53). A search through main needs the game: a start and a
+  minute's wait per step, since the hang comes about 30 s in and shows in the kernel
+  log. From deeb191f15b (where 26.3 branched, 2026-10-15) to b374f8b63e0 there are
+  5253 changes, 780 under `src/intel`.
+- **2026-12-23, a lead: the new shader compiler.** Main has a second Intel shader
+  compiler, Jay (`src/intel/compiler/jay`), on by default for Xe2 and Xe3
+  (`intel_use_jay_for_stage` in `src/intel/dev/intel_debug.c`). 26.3 has only the
+  old one, brw. `INTEL_DEBUG=no-jay` turns Jay off on main.
+- **2026-12-23 06:47, `fn main no-jay go bye`: not the same failure.** The user saw
+  a hang. The kernel logged no "Timedout job" and held no GPU dump. The game
+  process died with SIGSEGV at 06:48:17, about 35 s after the game's log began; its
+  log stops mid-line-stream with no error. The backtrace is Wine's fault handler
+  faulting again, no driver frame readable. So: main with the old compiler does
+  not run clean, but this run did not show the GPU hang either. One run. Not yet
+  known: whether it repeats, and whether the old compiler on main is simply broken
+  on Xe3. Collected at 06:48 beside the 06:42 set.
+  What the user saw, in their words: "when it works the lobby/lodge image of a
+  player character after selecting lodge icon is a very quick blip/flash image and
+  then the lodge displays subsequently the lodge animates towards the player and
+  the music continues. when it crashed this time, for the first time, it did not
+  freeze after selecting lodge icon on the player character with odd colors,
+  instead it advanced slowly to the lodge and then froze without audio. So in some
+  sense the system got a little bit farther but not much. And not entirely the
+  same exact spot." So the eye and the kernel log agree: later than the hang, past
+  the odd-colour frame, and a different end.
+- **2026-12-23 06:55, `fn main no-jay go bye` again: clean lodge.** No GPU timeout,
+  no crash; the user: "lodge responded fine. a few pauses i notice now that i have
+  stared at this for a while, but no crash." So main with the old compiler does
+  not hang at the lodge (one clean entry), and the 06:47 crash did not repeat. The
+  compiler change is then not what fixes the hang; something else on main is. Not
+  checked: that `INTEL_DEBUG=no-jay` reached the game process (it had exited before
+  its environment was read); `fn` printed it.
+- **Corrections from that run.** (1) The hang comes when the user selects the lodge
+  (the snowflake icon at the top of the lobby), not at a fixed time after start:
+  the "30 s" and "35 s" above are how long the user took to get there. A bisect
+  step therefore needs the user to select the lodge. (2) The driver was read from
+  the live game at last: `/nix/store/5zawkksd75rxxsaqs3pcn4lpwjm90nyb-mesa-27.0.0-devel/lib/libvulkan_intel.so`.
+  The process named `FortniteClient-` is the anti-cheat wrapper; the game is its
+  child, named `GameThread`, and its `/proc/PID/maps` is "Permission denied" to the
+  user, so the read needs root:
+  `pkexec sh -c "grep -o '/nix/store/[^ ]*libvulkan_intel[^ ]*' /proc/PID/maps | sort -u"`.
+  The 26.3.3 run at 06:39 was not read this way.
+- **2026-12-23, reading the commit messages instead of bisecting.** The user's idea.
+  We do not know which file the fix is in, only the symptom (one draw in the shadow
+  pass). Of the changes on main under `src/intel`, `src/vulkan`, `src/compiler`,
+  914 were not copied back into 26.3 (995 were: "cherry picked from" lines in
+  `deeb191f15b..mesa-26.3.3`). Their messages were searched for hang, PTL, Xe3,
+  vkd3d, UE5, shadow. No message describes this hang. Looked at and set aside:
+  - 604f5fd4f23, a revert of a change that "generate[s] hangs on some games" via
+    extra 3DSTATE_VERTEX_BUFFERS: neither it nor the change it reverts is in 26.3.
+  - 8a65fc24ade "Use correct URB size for XE3" (VS entries 4800 to 5888): the
+    26.3.1 hang dump already programs 5888 VS entries, so the hardware values
+    were coming from elsewhere; this table change is unlikely to matter.
+  - 21d4a606203, 5783d308013: hangs, but in compute shaders or with Jay.
+  Not ruled out, only unexplained: a94d9f9ca9f and d6e4e27a16a (barriers before
+  a render pass), 44d76121fbb / 0f18379060a (depth fast clear viewport, written
+  for GFX35+), 1df6048d954 (compression on vkd3d buffers), the brw spill changes
+  of 2026-11-04. So the messages do not replace the search with the game; they
+  give a short list to show a maintainer.
 
 ## Open items
 
