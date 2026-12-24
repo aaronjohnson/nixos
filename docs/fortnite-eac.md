@@ -823,6 +823,49 @@ the normal boot. It uses its own firmware entry and CachyOS's signed systemd-boo
 
 ## Open items
 
+### Pick up here: the search for the fix (2026-12-23)
+
+Next round: `fn mesa bisect-acb4c6e4903 go bye` (2026-11-02), with the game's
+settings on `hang-baseline` (`fn use performance-2880` puts the playing set back).
+The table of rounds is in the log above, under 07:16. A shutdown returns to the
+normal boot; `sudo eac-boot` from there comes back to the game boot.
+
+### Next idea: a Vulkan trace, so the search needs no game
+
+The user is curious (2026-12-23). The hang replay plays back finished GPU commands
+and skips the driver. A Vulkan trace (gfxreconstruct) records the game's requests
+to the driver, shaders included; replaying it runs the driver and its compiler
+again, so it could reproduce the hang on any Mesa build, in the normal boot, with
+no game and no anti-cheat. It would also be a reproducer the Mesa developers can
+run. Done so far: the tool is in the pinned nixpkgs, 1.0.4-unstable-2026-04-29,
+with `gfxrecon-replay` and the capture layer
+(`share/vulkan/explicit_layer.d/VkLayer_gfxreconstruct.json`). Not done: a test
+capture and replay of a small program; a `fn` word to start the game with the
+layer; a capture of "select the lodge". Not known: whether the anti-cheat
+tolerates the layer, how big the trace is, whether its replay hangs.
+
+### Parked: the game boot as a Limine entry
+
+Asked 2026-12-23. Today the Limine menu lists only NixOS; the game boot is reached
+by `eac-boot`, for one boot, through its own firmware entry and CachyOS's signed
+systemd-boot. A shutdown therefore costs one extra reboot. Also: the game boot has
+no hibernate (`/sys/power/state` is `freeze mem`), only s2idle sleep.
+
+Reasons it is not a Limine entry, none of them a proven no:
+- The module takes care to start the game kernel through CachyOS's signed loader.
+  Which parts of the chain the anti-cheat checks is not known. Through Limine the
+  loader is signed with our own keys.
+- `eac-boot` copies the kernel and initrd to the boot partition on demand. A
+  standing entry needs them kept there and in step with the system.
+- With Secure Boot, Limine checks files against a list, so the entry must be
+  declared in the NixOS config: a rebuild and a switch, from the normal boot.
+- `eac.default = true` is refused with Limine (it swaps the loader).
+
+The test, if wanted: add the entry, boot it, `sudo eac-status` (21 checks), then
+see whether Fortnite allows a match. The last step is the unknown: the checks
+could pass and the anti-cheat still object, in a way not known in advance. The
+user decides whether to try that on their account.
+
 ### Pick up here: the Mesa tool patch
 
 Waiting on freedesktop to lift the new-account project limit:
